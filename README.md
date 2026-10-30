@@ -15,6 +15,7 @@ art/            arte del gabinete de Casino Strip
 pydaphne/       aplicación Python (servidor, ventana nativa, ROMs, récords, videos por canal)
 tools/
   build_web.py      arma el receptor web desde src/
+  make_frontend.py  versión sin interfaz para frontends: un .bat por juego + build_windows.bat
   html2pydaphne.py  convierte un receptor HTML (un archivo, carpeta o zip) en app PyDaphne
 roms/           pon aquí tus zips (no se incluyen)
 the act game/   kit de recompilación de The Act (motor "decaf", recompilador Thumb-2 → JS, build_act.py)
@@ -50,6 +51,20 @@ python -m pydaphne --no-window          # sólo servidor (para el celular en la 
   lista la biblioteca de ROMs (`/api/roms`) y abre la ventana.
 - Los núcleos de CPU siguen en JavaScript dentro del motor web: traducirlos a Python
   puro los haría cientos de veces más lentos.
+
+## 3. Sin interfaz para frontends (LaunchBox, Hyperspin, Attract-Mode, RetroBat, Playnite)
+
+```bash
+python tools/make_frontend.py dist/DaphneDiscNetwork -o PyDaphne_Frontend     # o el zip / la carpeta src
+cd PyDaphne_Frontend
+bat\LGP.bat "D:\Laserdisc\lgp.mp4"                 # arranca directo, pantalla completa; Esc vuelve al frontend
+PyDaphne.bat SBY --video "D:\sby.mp4" --crt ntsc --freeplay 0
+PyDaphne.bat --list                                    # canales, siglas y versiones (games.json)
+build_windows.bat                                      # crea dist\PyDaphneCLI\PyDaphneCLI.exe (PyInstaller + pywebview)
+```
+
+El modo sin interfaz también funciona directo en el navegador:
+`index.html?channel=304&set=lgp&video=URL&crt=ntsc&freeplay=1&uiless=1`.
 
 ## The Act (`the act game/`)
 
