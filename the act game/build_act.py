@@ -12,9 +12,11 @@ Ejemplos:
   python build_act.py juego.ipa --levels 02,04,18               # solo esos niveles
   python build_act.py "The Act.app" --exclude 18c,18p,21        # todos menos esos
   python build_act.py The_Act_1_01_part1.rar --list             # ver niveles disponibles
+  python build_act.py The_Act_1_01_part1.rar --ligero --start 02 # version ligera (~100 MB) que empieza en el nivel 02
 
 Requisitos: Python 3.9+, pip install lief capstone pillow numpy
 Opcional:   ffmpeg (FLAC + MP4 mas livianos), 7-Zip o unrar (para abrir los .rar)
+            --ligero: node 18+ y ffmpeg con libx264/libopus (ver act_slim.js)
 """
 import os, sys, re, json, shutil, argparse, zipfile, subprocess, glob, time
 
@@ -134,6 +136,8 @@ def main():
     ap.add_argument('--no-cinematics', action='store_true', help='no incluir peliculas narrativas (solo juego)')
     ap.add_argument('--zip', action='store_true', help='crear un .zip por build')
     ap.add_argument('--list', action='store_true', help='solo listar niveles disponibles')
+    ap.add_argument('--start', default='', help='nivel de inicio del build "juntos", ej. 02 (salta la intro)')
+    ap.add_argument('--ligero', action='store_true', help='ademas, una version ligera de cada build con act_slim.js (sprites en video, Opus, MP4 recomprimidos)')
     a = ap.parse_args()
 
     t0 = time.time()
@@ -292,7 +296,7 @@ def main():
         for f in set(b['movies'].values()) | set(extra_media.values()):
             link_or_copy(os.path.join(media_dir, *f.split('/')), os.path.join(d, 'media', *f.split('/')))
         cfg = dict(title=b['name'], mode=b['mode'], levels=bl, sequences=sdirs, substories=substories, subOf=subof,
-                   movies=b['movies'], menus=used_menus, media=extra_media, start=b['start'], mainStory='main.story',
+                   movies=b['movies'], menus=used_menus, media=extra_media, start=(a.start or None) if b['mode'] == 'together' else b['start'], mainStory='main.story',
                    ui=dict(coin=coin[0] if coin else None), lang=a.lang)
         open(os.path.join(bdir, 'js', 'build.js'), 'w', encoding='utf-8').write('// configuracion de este build (generado por build_act.py)\nwindow.ACT_BUILD=' + json.dumps(cfg, indent=1) + ';\n')
         copy_tree(os.path.join(HERE, 'launcher'), bdir, hard=False)
@@ -300,6 +304,16 @@ def main():
         log(f'  {b["name"]}: {len(sdirs)} escenas, {len(b["movies"])} peliculas, {sz:.0f} MB')
         produced.append(bdir)
         if a.zip: zipdir(bdir, bdir + '.zip')
+        if a.ligero:
+            node = shutil.which('node')
+            if not node: log('  aviso: --ligero necesita node 18+ en el PATH'); continue
+            lig = bdir + '_ligero'
+            if os.path.exists(lig): shutil.rmtree(lig)
+            cmd = [node, os.path.join(HERE, 'act_slim.js'), bdir, lig]   # el nivel de inicio ya va en build.js
+            if subprocess.run(cmd).returncode == 0:
+                copy_tree(os.path.join(HERE, 'launcher'), lig, hard=False)
+                log(f'  {os.path.basename(lig)}: {dir_size(lig) / 1e6:.0f} MB')
+                if a.zip: zipdir(lig, lig + '.zip')
     log(f'\nListo en {time.time()-t0:.0f}s. Builds en: {out}')
     log('Para jugar en PC: abre la carpeta del build y ejecuta JUGAR_PC.bat (Windows) o jugar_pc.py.')
     log('Para movil: sube la carpeta a un hosting estatico (itch.io, GitHub Pages) o usa la URL de red local que muestra jugar_pc.py.')

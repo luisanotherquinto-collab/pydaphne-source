@@ -152,7 +152,14 @@
       // logica recompilada del modulo
       if (!window.ACT_RECOMP || !window.ACT_RECOMP[man.module]) jobs.push(loadScript('js/recomp/' + man.module + '.js'));
       const paks = {};
-      for (const [k, v] of Object.entries(man.paks)) jobs.push(fetchBuf(DATA + v).then(b => { paks[k] = new Uint8Array(b); }));
+      for (const [k, v] of Object.entries(man.paks)) jobs.push(fetchBuf(DATA + v).then(async b => {
+        if (!/\.actv$/i.test(v)) { paks[k] = new Uint8Array(b); return; }
+        /* build adelgazado (act_slim.js): sprites en video -> .pak RL2 en memoria */
+        if (!window.ACTV) await loadScript('js/actv.js');
+        const r = await window.ACTV.toPak(new Uint8Array(b));
+        paks[k] = r.pak;
+        for (const [ri, [off, len]] of Object.entries(r.offs)) { man.resources[ri].off = off; man.resources[ri].len = len; }
+      }));
       const bgs = new Array(man.bgs.length).fill(null);
       man.bgs.forEach((b, i) => { if (b.file) jobs.push(loadImagePixels(DATA + b.file).then(px => { bgs[i] = px; })); });
       const snds = {};

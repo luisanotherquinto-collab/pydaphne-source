@@ -19,6 +19,8 @@ def main():
     ap.add_argument('--roms', default=os.path.join(ROOT, 'roms'))
     ap.add_argument('--emus', default=None, help='carpeta con <id>.html (núcleo ALG/SAE, etc.)')
     ap.add_argument('--gal3-core', default=None, help='gal3_core.js (núcleo WASM de Galaxian³)')
+    ap.add_argument('--as1-core', default=None, help='as1_core.js (V70 en WebAssembly, ver tools/as1/)')
+    ap.add_argument('--sby-core', default=None, help='sby_core.js (núcleos WASM de Star Blazers/Yamato)')
     ap.add_argument('--theact', default=None, help='carpeta de The Act (se copia como theact/)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'dist', 'DaphneDiscNetwork'))
     a = ap.parse_args()
@@ -49,9 +51,14 @@ def main():
     gal3 = ''
     if a.gal3_core:
         shutil.copy(a.gal3_core, os.path.join(out, 'data', 'gal3_core.js')); gal3 = '<script src="data/gal3_core.js"></script>'
+    sby = ''
+    if a.sby_core:
+        shutil.copy(a.sby_core, os.path.join(out, 'data', 'sby_core.js')); sby = '<script src="data/sby_core.js"></script>'
+    if a.as1_core:
+        shutil.copy(a.as1_core, os.path.join(out, 'data', 'as1_core.js')); sby += '<script src="data/as1_core.js"></script>'
     if a.theact: shutil.copytree(a.theact, os.path.join(out, 'theact'))
     t = open(os.path.join(ROOT, 'web', 'index.template.html'), encoding='utf8').read()
-    t = t.replace('<!--DDN_DATA-->', '\n'.join(tags)).replace('<!--DDN_GAL3-->', gal3)
+    t = t.replace('<!--DDN_DATA-->', '\n'.join(tags)).replace('<!--DDN_GAL3-->', gal3).replace('<!--DDN_SBY-->', sby)
     open(os.path.join(out, 'index.html'), 'w', encoding='utf8').write(t)
     print('listo:', out, '·', len(tags), 'paquetes de datos')
 

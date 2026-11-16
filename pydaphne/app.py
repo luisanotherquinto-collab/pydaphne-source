@@ -13,9 +13,18 @@ import argparse, json, mimetypes, os, socket, sys, threading, webbrowser, zipfil
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, unquote
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def _base():
+    if getattr(sys, 'frozen', False):                      # ejecutable de PyInstaller
+        for cand in (getattr(sys, '_MEIPASS', ''), os.path.dirname(sys.executable)):
+            if cand and os.path.isdir(os.path.join(cand, 'engine')): return cand
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = _base()
 ENGINE, ROMS = os.path.join(BASE, 'engine'), os.path.join(BASE, 'roms')
-STORE, VIDEOS = os.path.join(BASE, 'store.json'), os.path.join(BASE, 'videos.json')
+_DATA = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else BASE   # datos de usuario junto al .exe
+STORE, VIDEOS = os.path.join(_DATA, 'store.json'), os.path.join(_DATA, 'videos.json')
+VIDEO_OVERRIDE = {}       # videos que pasa la línea de comandos (sin tocar videos.json)
+QUIT = threading.Event()
 BRIDGE = r"""<script>/* PyDaphne: localStorage <-> store.json */
 (function(){try{var x=new XMLHttpRequest();x.open('GET','/api/store',false);x.send();var d=JSON.parse(x.responseText||'{}');
 for(var k in d){if(localStorage.getItem(k)===null)localStorage.setItem(k,d[k]);}}catch(e){}
@@ -56,6 +65,10 @@ class Handler(SimpleHTTPRequestHandler):
             s = open(os.path.join(ENGINE, 'index.html'), encoding='utf8').read().replace('<head>', '<head>' + BRIDGE, 1).encode('utf8')
             self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(s))); self.end_headers(); self.wfile.write(s); return
         return super().do_GET()
+    def do_POST(self):
+        if urlparse(self.path).path == '/api/quit':
+            self._json({'ok': True}); QUIT.set(); return
+        return self._json({'error': 'no'}, 404)
     def do_PUT(self):
         if urlparse(self.path).path != '/api/store': return self._json({'error': 'no'}, 404)
         n = int(self.headers.get('Content-Length', 0)); data = json.loads(self.rfile.read(n) or b'{}')
@@ -63,7 +76,7 @@ class Handler(SimpleHTTPRequestHandler):
         with open(STORE, 'w', encoding='utf8') as f: json.dump(cur, f, ensure_ascii=False, indent=1)
         self._json({'ok': True})
     def _video(self, ch):
-        path = load_json(VIDEOS, {}).get(ch)
+        path = VIDEO_OVERRIDE.get(ch) or load_json(VIDEOS, {}).get(ch)
         if not path or not os.path.isfile(path): return self._json({'error': 'sin video para el canal ' + ch}, 404)
         size = os.path.getsize(path); rng = self.headers.get('Range'); start, end = 0, size - 1
         if rng and rng.startswith('bytes='):

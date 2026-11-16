@@ -105,6 +105,37 @@ Abre `index.html#debug&start=18` para arrancar en cualquier secuencia. Teclas:
 
 La consola muestra cada transición de la historia.
 
+## Versión ligera (act_slim.js)
+
+El build completo pesa ~540 MB, casi todo en los sprites `.pak` (RLE de 8 bits, ~340 MB).
+`act_slim.js` lo deja en ~110 MB:
+
+```bash
+node act_slim.js builds/TheAct_completo builds/TheAct_ligero --start 02
+# o desde el build:  python build_act.py The_Act_1_01_part1.rar --ligero --start 02
+```
+
+| Qué | Original | Ligero |
+|-----|---------:|-------:|
+| Sprites (.pak → .actv) | 343 MB | ~54 MB |
+| Películas MP4 | 121 MB | ~32 MB |
+| Audio FLAC → Opus | 38 MB | ~6 MB |
+| Fondos JPG | 28 MB | ~11 MB |
+
+- **Sprites:** los cuadros únicos de cada personaje van como video H.264 con un color clave
+  para lo transparente. Al cargar la escena, `js/actv.js` los decodifica con WebCodecs, regresa
+  cada pixel al índice de paleta más cercano y rearma el `.pak` RLE en memoria. El motor, la
+  lógica recompilada y las paletas animadas no cambian.
+- **Es con pérdida:** los colores casi iguales de la paleta (sombras y antialias) pueden cambiar
+  de índice; a 1:1 se ve casi igual, un poco más suave.
+- **Carga:** cada escena tarda unos segundos más (hay que decodificar el video).
+- **Navegador:** necesita WebCodecs (Chrome, Edge, Firefox 130+, Safari 16.4+) y un contexto
+  seguro: `localhost`, `file://` o HTTPS. Abierto por la IP de la red local (http://192.168…) el
+  navegador no da WebCodecs; para el celular súbelo a un hosting con HTTPS.
+- **`--start 02`:** empieza en el primer nivel jugable (Daydreaming) y se salta la intro.
+- **Opciones:** `--crf-sprites 30`, `--crf-movies 33`, `--crf-credits 38`, `--opus 48`, `--jpg 10`,
+  `--preset medium`. Menor CRF = mejor calidad y más peso.
+
 ## Cómo funciona (resumen técnico)
 
 1. `actlib/binary.py` abre el Mach-O armv7. No está cifrado y conserva sus 5731

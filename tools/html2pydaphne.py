@@ -60,8 +60,11 @@ def from_single_html(path, engine, roms, emus):
     open(os.path.join(engine, 'index.html'), 'w', encoding='utf8').write(page)
     return n_r, n_e
 
+SKIP = ('tools', 'pydaphne', 'PyDaphne_Frontend', '__pycache__', '.venv', 'dist', 'build')
 def from_expanded(folder, engine, roms, emus):
-    shutil.copytree(folder, engine, dirs_exist_ok=True)
+    top = os.path.abspath(folder)
+    ign = lambda d, names: [n for n in names if n == '__pycache__' or (os.path.abspath(d) == top and (n in SKIP or n.lower().endswith(('.bat', '.sh', '.py', '.spec'))))]
+    shutil.copytree(folder, engine, dirs_exist_ok=True, ignore=ign)
     n_r = n_e = 0
     for f in os.listdir(os.path.join(engine, 'data', 'roms')) if os.path.isdir(os.path.join(engine, 'data', 'roms')) else []:
         m = re.search(r'push\(\["([^"]+)","([^"]+)"\]\)', open(os.path.join(engine, 'data', 'roms', f)).read())
@@ -93,7 +96,7 @@ def main():
     if os.path.isdir(src): n_r, n_e = from_expanded(src, engine, roms, emus); kind = 'carpeta expandida'
     else: n_r, n_e = from_single_html(src, engine, roms, emus); kind = 'HTML de un solo archivo'
     if tmp: shutil.rmtree(tmp)
-    shutil.copytree(os.path.join(ROOT, 'pydaphne'), os.path.join(out, 'pydaphne'))
+    shutil.copytree(os.path.join(ROOT, 'pydaphne'), os.path.join(out, 'pydaphne'), ignore=shutil.ignore_patterns('__pycache__'))
     open(os.path.join(out, 'PyDaphne.bat'), 'w').write('@echo off\r\ncd /d "%~dp0"\r\npython -m pydaphne %*\r\nif errorlevel 1 py -m pydaphne %*\r\npause\r\n')
     open(os.path.join(out, 'pydaphne.sh'), 'w').write('#!/bin/sh\ncd "$(dirname "$0")"\nexec python3 -m pydaphne "$@"\n'); os.chmod(os.path.join(out, 'pydaphne.sh'), 0o755)
     log('entrada: %s' % kind); log('ROMs extraídas: %d · emuladores: %d' % (n_r, n_e)); log('aplicación lista en', out)

@@ -89,23 +89,29 @@ const CHANNELS = [
   { n: 227, call: 'PX7', title: 'Pioneer Palcom PX-7 (MSX LaserDisc)', year: 1984, maker: 'Pioneer', drv: 'px7', hw: 'MSX1 · Z80 · TMS9928 · PSG · P-BASIC + control de LaserDisc (openMSX)',
     sets: [['px7', 'PX-7']],
     desc: 'El MSX de Pioneer con control de laserdisc y superimposición. Carga el video del disco (con audio): el programa viene grabado en el canal derecho al principio del disco y se carga solo con CALL LD.', keys: 'Teclado completo del MSX (Tab: guía · F12: menú) · flechas/Espacio también en el control' },
-  { n: 228, call: 'TGR', title: 'Top Gear (fangame)', year: 1984, maker: 'Universal · recreación de Luis', drv: 'topgear', analog: 'abs', fangame: 1, hw: 'Placa recreada "LD-Z80": Z80 4 MHz · LD-V1000 · 2× SN76489 · PCM 3 canales · barras de LEDs',
+  { n: 228, call: 'TGR', title: 'Top Gear', year: 1984, maker: 'Universal · recreación de Luis', drv: 'topgear', analog: 'abs', placeholder: 1, hw: 'Placa recreada "LD-Z80": Z80 4 MHz · LD-V1000 · 2× SN76489 · PCM 3 canales · barras de LEDs',
     sets: [['topgear', 'Recreación']],
-    desc: 'FANGAME — recreación del juego de laserdisc perdido de Universal con la poca información que existe: hardware inventado que mezcla Mr. Do! y Super Don Quix-ote, con el driver topgear.cpp de Luis. Carga topgear.mp4 como laserdisc (atract 1-1951, pista 1952-6925).', keys: '←/→ o ratón: volante · ↑/Espacio: acelerador · 1/X: IGNITE · 5: moneda' },
-  { n: 229, call: 'LAZN', title: 'Lazon (fangame)', year: 1983, maker: 'South Gate · reconstrucción LZ-R1 de Luis', drv: 'lazon', fangame: 1, hw: 'Placa tipo Thayer\'s Quest: Z80 4 MHz · TMS9128 con genlock · SN76489 · Votrax SC-01A · reproductor CED RCA SJT400',
+    desc: 'PLAYABLE PLACEHOLDER — recreación del juego de laserdisc perdido de Universal con la poca información que existe: hardware inventado que mezcla Mr. Do! y Super Don Quix-ote, con el driver topgear.cpp de Luis. Carga topgear.mp4 como laserdisc (atract 1-1951, pista 1952-6925).', keys: '←/→ o ratón: volante · ↑/Espacio: acelerador · 1/X: IGNITE · 5: moneda' },
+  { n: 229, call: 'LAZN', title: 'Lazon', year: 1983, maker: 'South Gate · reconstrucción LZ-R1 de Luis', drv: 'lazon', placeholder: 1, hw: 'Placa tipo Thayer\'s Quest: Z80 4 MHz · TMS9128 con genlock · SN76489 · Votrax SC-01A · reproductor CED RCA SJT400',
     sets: [['lazon', 'LZ-R1']],
-    desc: 'FANGAME — Lazon nunca salió y sólo sobrevive el videodisco CED. El programa y la placa son una reconstrucción hecha para manejar ese disco (driver lazon.cpp de Luis). Carga la captura del CED (31:14) como disco: attract 684-6698, 13 etapas desde el cuadro 6749.', keys: 'Flechas: mira · Espacio: disparo · 1: inicio · 5: moneda' },
+    desc: 'PLAYABLE PLACEHOLDER — Lazon nunca salió y sólo sobrevive el videodisco CED. El programa y la placa son una reconstrucción hecha para manejar ese disco (driver lazon.cpp de Luis). Carga la captura del CED (31:14) como disco: attract 684-6698, 13 etapas desde el cuadro 6749.', keys: 'Flechas: mira · Espacio: disparo · 1: inicio · 5: moneda' },
   { n: 230, call: 'VHD', title: 'Victor HC-95 · MSX2 VHD', year: 1986, maker: 'Victor (JVC) · Taito / Wolf Team', drv: 'hc95', hw: 'MSX2 (BIOS + MSX2-BASIC + sub-ROM del HC-95) · V9938 · reproductor VHD por CALL VP',
     sets: [['timegal', 'Time Gal (VHD)'], ['thunder', 'Thunder Storm / Cobra Command (VHD)'], ['roadblst', 'Road Blaster (VHD)'], ['birdie', 'Birdie Try (VHD)']],
     desc: 'Los juegos VHD del MSX2: el programa corre en el HC-95 y controla el reproductor con CALL VP("…"). Time Gal, Road Blaster y Birdie Try se cargan como en la máquina real, con CLOAD y su cargador BASIC desde el audio del cassette/disco (decodificado y montado como cassette virtual); Thunder Storm se carga directo a la RAM. Carga el video del disco VHD como laserdisc del canal: con time_gal_vhd_clean.mp4 y thunder_storm_vhd_clean.mp4 el cuadro 0 del disco cae en el segundo 0 (Cuadro inicial = 0).', keys: 'Flechas o cursor: palanca · Espacio: disparo · teclado MSX completo (Tab: guía · F12: menú)' },
-  { n: 231, call: 'GOLF', title: 'Golf Trainer (fangame)', year: 1984, maker: 'Atari · reconstrucción de Luis', drv: 'golftrnr', fangame: 1, hw: 'Placa Return of the Jedi (6502 ×2, 4 POKEY) + Philips 22VP931 como Fire Fox · genlock',
+  { n: 231, call: 'GOLF', title: 'Golf Trainer', year: 1984, maker: 'Atari · reconstrucción de Luis', drv: 'golftrnr', placeholder: 1, hw: 'Placa Return of the Jedi (6502 ×2, 4 POKEY) + Philips 22VP931 como Fire Fox · genlock',
     sets: [['golftrnr', 'Reconstrucción']],
-    desc: 'FANGAME — del prototipo de Atari sólo sobrevivieron el laserdisc y la descripción: se jugaba frente a un proyector golpeando una pelota de golf real. El romset es nuevo (driver golftrnr.cpp de Luis). Carga el laserdisc del juego (18:07, 32578 cuadros): partida desde 360, mapa del hoyo en 28112.', keys: 'Espacio o 1: golpe · 5/6: monedas · 9: servicio · 0: self test' },
+    desc: 'PLAYABLE PLACEHOLDER — del prototipo de Atari sólo sobrevivieron el laserdisc y la descripción: se jugaba frente a un proyector golpeando una pelota de golf real. El romset es nuevo (driver golftrnr.cpp de Luis). Carga el laserdisc del juego (18:07, 32578 cuadros): partida desde 360, mapa del hoyo en 28112.', keys: 'Espacio o 1: golpe · 5/6: monedas · 9: servicio · 0: self test' },
   { n: 232, call: 'ACT', title: 'The Act', year: 2007, maker: 'Cecropia', src: 'theact/index.html', notLD: 1, hw: 'NO es laserdisc: animación a mano en video digital + motor "decaf" (recomp de Luis, Thumb-2 → JS)',
-    desc: 'Parece un juego de laserdisc, pero no lo es: la arcade de 2007 reproduce animación dibujada a mano (estilo Disney) desde disco duro, y una sola perilla controla las emociones de Edgar. Esta es la recompilación de Luis con su motor de escenas. Corre en un servidor local: abre el receptor con JUGAR.bat o jugar.py.', keys: 'Perilla: ←/→ o ratón · el juego trae sus propios controles táctiles' },
+    desc: 'Parece un juego de laserdisc, pero no lo es: la arcade de 2007 reproduce animación dibujada a mano (estilo Disney) desde disco duro, y una sola perilla controla las emociones de Edgar. Esta es la recompilación de Luis con su motor de escenas, en versión ligera (sprites en video H.264, ~110 MB) que arranca directo en el nivel 02 (Daydreaming). Corre en un servidor local: abre el receptor con JUGAR.bat o jugar.py; necesita un navegador con WebCodecs (Chrome, Edge, Firefox 130+, Safari 16.4+).', keys: 'Perilla: ←/→ o ratón · el juego trae sus propios controles táctiles' },
   { n: 233, call: 'SBY', title: 'Star Blazers / Space Battleship Yamato', year: 1985, maker: 'Taito / West Cape', drv: 'sbyamato', analog: 'px', hw: '68000 10 MHz (Musashi WASM) · texto 2 bpp + sprites por bloques 4 bpp · LD-V1000 · Z80 + 2× YM2203 + DAC (núcleo de Luis, nativo)',
     sets: [['sbyamato', 'Space Battleship Yamato']],
     desc: 'El shooter de laserdisc de la serie Yamato, emulado desde la PCB real (romset sbyamato) con el núcleo de Luis.', keys: 'Ratón/táctil o flechas: mira · clic/Espacio: disparo · 5 moneda · 1 inicio · 0 test' },
+  { n: 234, call: 'AS1', title: 'Michael Jackson in Scramble Training', year: 1993, maker: 'Sega (AS-1)', drv: 'as1', hw: 'Sega AS-1: System Multi 32 (V70 20 MHz) + placa AS-1 (2× 315-5296, 2× i8251 → LDP Pioneer y placa de movimiento, DAC de cilindros) · driver segas32_as1 de Luis',
+    sets: [['as1b', 'Scramble Training (set 3)'], ['as1c', 'Scramble Training (set 4)'], ['as1a', 'Scramble Training (set 2)'], ['as1', 'AS-1 Controller (set 1)']],
+    desc: 'El simulador de movimiento de Sega con el entrenamiento espacial de Michael Jackson. El operador da START, la nave despega y el disco corre por sus ramas; el monitor del operador muestra cilindros, puertas, tapetes y cinturones.', keys: '1: START del operador · 8 asientos con 2 botones: Z X C N M , . / (botón 1) y A S D F G H J K (botón 2), o un mando por asiento (A/B) · V: vista · Q/W: puertas · R/E: paros · Y: abortar · B: cinturones · 0: test' },
+  { n: 235, call: 'ATOM', title: 'Atomic Castle', year: 1984, maker: 'Laser Games / Stern · reconstrucción AC-1 de Luis', drv: 'atomcast', analog: 'px', placeholder: 1, hw: 'Placa "AC-1" reconstruida: Intel 8088 4.77 MHz sin sistema operativo · un LD-V1000 · overlay de tiles 8×8 4 bpp + 16 sprites con zoom ×2 · AY-3-8910',
+    sets: [['atomcast', 'AC-1 (demo)']],
+    desc: 'PLAYABLE PLACEHOLDER — el juego de Laser Games nunca se volcó; sólo quedan las entrevistas (8088 programado sin SO, un solo reproductor, esferas grabadas en el disco que el overlay tapa al acertarles, vidas = 5 puntas de estrella, AtomiCalc al final de cada nivel). El programa es nuevo (driver atomcast.cpp de Luis) y corre sobre su laserdisc fanmade: attract 0-298, intro 150, nivel 1 (The Rampart) 300-786, nivel 2 (The Crypt) 830-1468, nivel 3 (Staircase of Doom) 1500-1912, escena de estrella 1335-1380.', keys: 'Ratón/táctil o flechas: mira · clic/Espacio/Z: disparo · 5: moneda (Insert Coin of the Realm) · 1: inicio · 9: servicio' },
   { n: 301, call: 'STAR', title: 'Star Rider', year: 1983, maker: 'Williams', drv: 'starrider', analog: 'px', hw: '6809 + PIF 6809 + 6808 · blitter Williams · PR-8210A · expansor VGG (núcleo de Luis, nativo)',
     sets: [['starridr', 'Producción'], ['starridrp3', 'CPU prototipo 3'], ['starridr_pif', 'PIF actualizado']],
     desc: 'Motos futuristas con blitter de Williams sobre el disco DISCAN. El disco se compone con el expansor y el retrovisor como en la placa (con video en línea va detrás, sin expansor).', keys: '←/→ o ratón: manubrio · ↑ acelerar · ↓ frenar · Espacio turbo · X alto/bajo · 1 inicio · 5 moneda · 0 avance · 9 auto' },
@@ -116,8 +122,8 @@ const CHANNELS = [
     sets: [['cops', 'Cops (USA)'], ['copsuk', 'Cops (UK)'], ['revlatns', 'Revelations (quiz)'], ['visnqust', 'Vision Quest (quiz)']],
     desc: 'Pistola de luz en video FMV con volante y pedal, y los dos quiz de la misma placa Nova. El laserdisc puede ser un mp4 o un video en línea (YouTube o URL).', keys: 'Ratón: pistola 1 (clic dispara, clic derecho/X recarga) · mando 2: pistola 2 · ←/→ volante · ↑ pedal · 1 inicio · 5 moneda · 0 programa' },
   { n: 304, call: 'LGP', title: 'Laser Grand Prix', year: 1983, maker: 'Taito', drv: 'lgp', analog: 'abs', hw: 'Z80 4 MHz + 2× CDP1855 · placa OBJ (objetos 64×64 con zoom, 5 bpp) · sonido Z80 + AY-3-8910 · LD-V1000 (driver lgp.cpp corregido de Luis)',
-    sets: [['lgp', 'Laser Grand Prix'], ['lgpalt', 'Alternativa (puntaje)']],
-    desc: 'Carreras sobre laserdisc de Taito con el driver corregido de Luis: datos de pista por ventana, placa de objetos (el auto y los rivales), multiplicadores CDP1855 y paleta corregida.', keys: '←/→ o ratón: volante · ↑/Espacio: acelerar en marcha alta · X: marcha baja · ↓: pedal · 1: llave de encendido · 5 moneda · 9 servicio · 0 borrar récords' },
+    sets: [['lgp', 'Laser Grand Prix'], ['lgpalt', 'Alternativa (puntaje)'], ['cosmosc', 'Cosmos Circuit (conversión)']],
+    desc: 'Carreras sobre laserdisc de Taito con el driver corregido de Luis: datos de pista por ventana, placa de objetos (el auto y los rivales), multiplicadores CDP1855 y paleta corregida. Cosmos Circuit es la conversión de Luis para las mismas placas (con su disco, pon Cuadro inicial = 1; el pedal de misil es C).', keys: '←/→ o ratón: volante · ↑/Espacio: acelerar en marcha alta · X: marcha baja · ↓: pedal · 1: llave de encendido · 5 moneda · 9 servicio · 0 borrar récords' },
   { n: 305, call: 'ZANG', title: 'Inter Stellar Zangus', year: 1984, maker: 'Funai / Gakken', drv: 'zangus', hw: '3× Z80 · LD-V1000 · 2× SN76496 (placa tipo Interstellar)',
     sets: [['istellar2', 'Zangus (PCB)']],
     desc: 'La secuela inacabada de Interstellar Laser Fantasy, emulada desde el set istellar2 con el mapa de memoria corregido del port de Luis. Con el volcado del disco que no trae el minuto de lead-in, pon Cuadro inicial = 1801.', keys: 'Flechas: nave · Espacio/Z: disparo · X: disparo 2 · 5: moneda · 1: inicio · 9: servicio' },
@@ -885,6 +891,12 @@ async function startSinge(files, script, ff) {
 /* ------------------------------------------------- efecto CRT
    'scan' = líneas de barrido en CSS (como antes); 'ntsc' = post-proceso WebGL
    que compone disco + overlay con sprite blending y señal NTSC. */
+/* pantalla estirada: el televisor llena toda la ventana sin respetar 4:3 (y pasa a pantalla completa) */
+function setStretch(on, noFs) {
+  S.settings.stretch = !!on; saveSettings(); document.body.classList.toggle('stretch', !!on);
+  if (on && !noFs && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  toast(on ? 'Pantalla estirada (Shift+F para volver)' : 'Proporción original', 2200);
+}
 const crtMode = () => S.settings.crtMode || (S.settings.crt === false ? 'off' : 'scan');
 function applyCrt() { const m = crtMode(); tv.classList.toggle('crt', m === 'scan'); if (m !== 'ntsc') { CRTFX.show(false); document.body.classList.remove('crtfx'); } }
 function crtFrame() {
@@ -973,6 +985,7 @@ function remoteKey(e) {
   if (S.game && S.game.keymap && S.game.keymap[k] !== undefined) return false;
   if (k === 'KeyI') { if (S.cur) banner(S.cur, null, 6000); return true; }
   if (k === 'KeyM') { openMenu(); return true; }
+  if (k === 'KeyF' && e.shiftKey) { setStretch(!S.settings.stretch); return true; }
   if (k === 'KeyF') { fullscreen(); return true; }
   return false;
 }
@@ -1124,6 +1137,12 @@ function fullscreen() {
 
 /* ===================================================== CAMBIO DE CANAL */
 function allChannels() { return CHANNELS.concat(S.customs || []); }
+/* clasificación: las recreaciones fanmade de juegos perdidos son "playable placeholders"
+   (programa nuevo hecho para correr sobre el disco, no un volcado del juego real) */
+const PH_LABEL = 'PLAYABLE PLACEHOLDER';
+const isPlaceholder = ch => !!(ch && (ch.placeholder || ch.fangame));
+function guideList() { const l = allChannels(); return S.gFilter === 'ph' ? l.filter(isPlaceholder) : l; }
+function guideFilterLabel() { const b = $('#gfilt'); if (b) b.lastChild.textContent = 'F lista: ' + (S.gFilter === 'ph' ? 'PLACEHOLDERS' : 'TODOS'); }
 function chStep(d) {
   const list = allChannels(), i = Math.max(0, list.indexOf(S.cur));
   const next = list[(i + d + list.length) % list.length];
@@ -1148,7 +1167,7 @@ function banner(ch, extra, ms) {
   $('#bnum b').textContent = ch.n; $('#bnum span').textContent = ch.call;
   const setLbl = ch.sets && S.set ? (ch.sets.find(s => s[0] === S.set) || [])[1] : '';
   $('#btitle').textContent = ch.title + (setLbl ? ' — ' + setLbl : '');
-  $('#bsub').textContent = [ch.maker, ch.year, ch.hw || ch.pending].filter(Boolean).join(' · ');
+  $('#bsub').textContent = [isPlaceholder(ch) ? '▣ ' + PH_LABEL : '', ch.maker, ch.year, ch.hw || ch.pending].filter(Boolean).join(' · ');
   $('#bdesc').textContent = extra || ch.desc || '';
   $('#bclock').innerHTML = clockHTML(); $('#bstat').textContent = '';
   b.classList.add('on'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('on'), ms || 4500);
@@ -1166,7 +1185,7 @@ function programsFor(ch) {
 }
 function openGuide() {
   S.mode = 'guide'; guide.classList.add('on'); $('#banner').classList.remove('on');
-  const list = allChannels(); S.guideRow = Math.max(0, list.indexOf(S.cur)); S.guideCol = 0;
+  const list = guideList(); S.guideRow = Math.max(0, list.indexOf(S.cur)); S.guideCol = 0; guideFilterLabel();
   $('#stage').classList.add('pip'); drawGuide(); placePip();
   try { if (document.activeElement && document.activeElement.tagName === 'IFRAME') document.activeElement.blur(); window.focus(); } catch (e) {}
 }
@@ -1206,7 +1225,7 @@ function guideSpeak(text) {
 const LOGOS = new Set(["201", "202", "203", "204", "205", "206", "207", "208", "209", "210", "211", "212", "213", "214", "215", "216", "217", "219", "221", "222", "223", "224", "225", "226", "228", "229", "230", "230-thunder", "231", "232", "301", "303", "304", "305", "307", "308", "330", "331", "332", "333", "334", "335", "336", "337", "338", "341"]);
 const logoFor = (ch, set) => ch ? (set && LOGOS.has(ch.n + '-' + set) ? ch.n + '-' + set : LOGOS.has(String(ch.n)) ? String(ch.n) : null) : null;
 function drawGuide() {
-  const list = allChannels(), t0 = slotStart(), now = new Date();
+  const list = guideList(), t0 = slotStart(), now = new Date();
   const days = ({ en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], zh: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], ja: ['日', '月', '火', '水', '木', '金', '土'], ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] })[curLang] || ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const t12 = d => { let h = d.getHours(), m = d.getMinutes(); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + ':' + String(m).padStart(2, '0') + ' ' + ap; };
   { const cp = curProfile(); $('#gfav').innerHTML = (cp ? avatarHTML(cp, 'gav') : '') + (S.player ? esc(S.player) : 'Elegir perfil') + '<br><small style="font-weight:600">Cambiar perfil</small>'; }
@@ -1230,12 +1249,12 @@ function drawGuide() {
       const cls = (p.off ? ' off' : '') + (sel ? ' sel' : '') + (i === start && start > 0 ? ' cont' : '') + ((used >= 3 && i < progs.length - 1) || (p.span >= 3 && !p.off) ? ' more' : '');
       cells += `<div class="prog${cls}" style="grid-column: span ${span}" data-r="${r}" data-i="${i}"><span>${p.title}</span></div>`;
     }
-    html += `<div class="grow${ch === S.cur ? ' tuned' : ''}"><div class="gch" data-r="${r}"><span class="num">${ch.n}</span><span class="call">${ch.call}</span></div>${cells}</div>`;
+    html += `<div class="grow${ch === S.cur ? ' tuned' : ''}${isPlaceholder(ch) ? ' ph' : ''}"><div class="gch" data-r="${r}"${isPlaceholder(ch) ? ` title="${PH_LABEL}"` : ''}><span class="num">${ch.n}</span><span class="call">${ch.call}</span>${isPlaceholder(ch) ? '<span class="phtag">PP</span>' : ''}</div>${cells}</div>`;
   }
   rowsEl.innerHTML = html;
   const ch = list[S.guideRow], p = programsFor(ch)[S.guideCol];
   $('#gtitle').textContent = p && !p.off ? p.title : ch.title;
-  $('#gmeta').textContent = `${ch.n} ${ch.call} · ${ch.maker} ${ch.year}` + (ch.pending ? ' · sin driver' : ch.emu ? ' · tu emulador' : ch.singe ? ' · Lua' : ' · ROM');
+  $('#gmeta').textContent = `${ch.n} ${ch.call} · ${ch.maker} ${ch.year}` + (isPlaceholder(ch) ? ' · ' + PH_LABEL : '') + (ch.pending ? ' · sin driver' : ch.emu ? ' · tu emulador' : ch.singe ? ' · Lua' : ' · ROM');
   $('#gtext').textContent = (ch.pending ? 'Falta emular ' + ch.pending + '. ' : '') + (ch.desc || '') + (ch.hw && !ch.pending ? ' — ' + ch.hw : '');
   $('#pipLabel').textContent = S.cur ? S.cur.n + ' ' + S.cur.call : '';
   { /* vista previa: el logotipo del canal resaltado (el canal sintonizado sigue en vivo) */
@@ -1247,7 +1266,7 @@ function drawGuide() {
   { const V = VOX[curLang] || VOX.es; guideSpeak(V.channel + ' ' + String(ch.n).split('').map(d => V.digits[+d]).join(' ') + '. ' + (p && !p.off ? p.title : ch.title)); }
 }
 function guideKey(e) {
-  const list = allChannels();
+  const list = guideList();
   const k = e.code;
   if (/^(Digit|Numpad)\d$/.test(k)) {
     S.entry = (S.entry + k.slice(-1)).slice(-3); $('#entry').textContent = S.entry.padEnd(3, '_');
@@ -1270,6 +1289,11 @@ function guideKey(e) {
     case 'KeyM': closeGuide(); openMenu(); break;
     case 'KeyR': closeGuide(); menuSel = 0; openMenu(); break;
     case 'KeyP': openProfiles(false); break;
+    case 'KeyF': {
+      S.gFilter = S.gFilter === 'ph' ? null : 'ph';
+      const nl = guideList(), i = nl.indexOf(list[S.guideRow]); S.guideRow = i >= 0 ? i : Math.max(0, nl.indexOf(S.cur)); S.guideCol = 0;
+      guideFilterLabel(); toast(S.gFilter === 'ph' ? 'Guía: sólo playable placeholders (' + nl.length + ')' : 'Guía: todos los canales', 2000); break;
+    }
     case 'Tab': case 'Escape': case 'Home': closeGuide(); break;
     default: return;
   }
@@ -1281,10 +1305,10 @@ $('#grows').addEventListener('click', e => {
   if (r === S.guideRow && i === S.guideCol) { guideKey({ code: 'Enter', preventDefault() {} }); return; }
   S.guideRow = r; S.guideCol = i; drawGuide();
 });
-$('#grows').addEventListener('wheel', e => { S.guideRow = Math.max(0, Math.min(allChannels().length - 1, S.guideRow + Math.sign(e.deltaY))); drawGuide(); e.preventDefault(); }, { passive: false });
+$('#grows').addEventListener('wheel', e => { S.guideRow = Math.max(0, Math.min(guideList().length - 1, S.guideRow + Math.sign(e.deltaY))); drawGuide(); e.preventDefault(); }, { passive: false });
 $('#glegend').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  ({ rec: () => guideKey({ code: 'KeyR', preventDefault() {} }), ok: () => guideKey({ code: 'Enter', preventDefault() {} }), info: () => guideKey({ code: 'KeyI', preventDefault() {} }), menu: () => guideKey({ code: 'KeyM', preventDefault() {} }), close: () => closeGuide() })[b.dataset.k]();
+  ({ rec: () => guideKey({ code: 'KeyR', preventDefault() {} }), ok: () => guideKey({ code: 'Enter', preventDefault() {} }), info: () => guideKey({ code: 'KeyI', preventDefault() {} }), menu: () => guideKey({ code: 'KeyM', preventDefault() {} }), filt: () => guideKey({ code: 'KeyF', preventDefault() {} }), close: () => closeGuide() })[b.dataset.k]();
 });
 addEventListener('resize', () => { if (S.mode === 'guide') { drawGuide(); placePip(); } });
 setInterval(() => { if (S.mode === 'guide') drawGuide(); }, 30000);
@@ -1306,6 +1330,7 @@ const MENU = [
   }],
   ['Imagen y sonido', () => `<h4>Imagen y sonido</h4>
     <label>Volumen <input type="range" id="mVol" min="0" max="100" value="${S.settings.vol * 100}"></label>
+    <label>Pantalla <select class="bevel" id="mFit"><option value="0" ${!S.settings.stretch ? 'selected' : ''}>Proporción original</option><option value="1" ${S.settings.stretch ? 'selected' : ''}>Estirada (llenar pantalla)</option></select></label>
     <label>Efecto CRT <select class="bevel" id="mCrt">${[['off', 'Apagado'], ['scan', 'Líneas de barrido'], ['ntsc', 'CRT NTSC (sprite blending)']].map(o => `<option value="${o[0]}" ${crtMode() === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>
     <label><input type="checkbox" id="mVtx" ${S.settings.votrax !== false ? 'checked' : ''}> Voz Votrax SC-01A en la guía de canales</label>
     <label>Idioma <select class="bevel" id="mLang">${LANGS.map((l, i) => `<option value="${l[0]}" ${(S.settings.lang || 'es') === l[0] ? 'selected' : ''}>${i + 1}. ${l[1]}</option>`).join('')}</select></label>
@@ -1350,6 +1375,7 @@ function drawMenu() {
   $('#mnav').innerHTML = '<h3>Menú</h3>' + MENU.map((m, i) => `<button class="${i === menuSel ? 'sel' : ''}" data-i="${i}">${m[0]}</button>`).join('') + '<button data-close="1">Cerrar (M)</button>';
   $('#mbody').innerHTML = MENU[menuSel][1]();
   const v = $('#mVol'); if (v) v.oninput = () => { S.settings.vol = v.value / 100; if (S.audio) S.audio.gain.gain.value = S.settings.vol; saveSettings(); };
+  const fit = $('#mFit'); if (fit) fit.onchange = () => { setStretch(fit.value === '1'); };
   const c = $('#mCrt'); if (c) c.onchange = () => { S.settings.crtMode = c.value; S.settings.crt = c.value !== 'off'; applyCrt(); saveSettings(); };
   const vx = $('#mVtx'); if (vx) vx.onchange = () => { S.settings.votrax = vx.checked; saveSettings(); };
   const ml = $('#mLang'); if (ml) ml.onchange = () => { S.settings.lang = ml.value; saveSettings(); setLang(ml.value); vtxLast = ''; };
@@ -1380,7 +1406,7 @@ function addCustom() {
 
 /* ============================================================ ARRANQUE */
 (async () => {
-  applyCrt();
+  applyCrt(); document.body.classList.toggle('stretch', !!S.settings.stretch);
   ovc.width = 320; ovc.height = 240;
   ovx.fillStyle = '#000'; ovx.fillRect(0, 0, 320, 240); ovx.fillStyle = '#3cff66'; ovx.font = '14px DaphneTT, monospace'; ovx.fillText('CARGANDO BIBLIOTECA…', 70, 120);
   setLang(S.settings.lang || 'es');
@@ -1396,6 +1422,7 @@ function addCustom() {
     if (uiless) document.body.classList.add('uiless');
     if (Q.get('lang')) setLang(Q.get('lang'));
     if (Q.get('crt')) { S.settings.crtMode = Q.get('crt'); applyCrt(); }
+    if (Q.get('stretch') !== null) document.body.classList.toggle('stretch', Q.get('stretch') === '1');
     if (!S.player) { try { setPlayer(Q.get('player') || 'FRONTEND'); } catch (e) {} }
     const n = +Q.get('channel') || 201;
     await tune(n, Q.get('set') || null, true);

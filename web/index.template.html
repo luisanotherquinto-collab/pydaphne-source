@@ -85,6 +85,9 @@ select.bevel, input.bevel { background: #06164a; border: 2px inset #3a5fd4; padd
 .prog.off { background: linear-gradient(#5b5f69, #3d414a 60%, #32353c); border-color: #8a8e98 #1a1c20 #1a1c20 #8a8e98; color: #c9ccd4; font-weight: 600; }
 .prog.sel { background: linear-gradient(#ffffff, #e4e4e4 55%, #c9c9c9); color: #0e1d33; border-color: #fff #6a6a6a #6a6a6a #fff; }
 .grow.tuned .gch { background: linear-gradient(#f3e27a, #d1b52c 55%, #a88b12); }
+.gch { position: relative; }
+.gch .phtag { position: absolute; top: 1px; right: 2px; font-size: 9px; font-weight: 800; line-height: 1.2; padding: 0 3px; border-radius: 2px; background: #ff8a1f; color: #000; letter-spacing: .04em; }
+.grow.ph .prog span::after { content: ' ▣'; color: #ff8a1f; }
 #ginfo { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; height: 20vh; min-height: 110px; align-items: stretch; }
 #pip { position: relative; aspect-ratio: 4/3; height: 100%; background: #000; border: 2px solid; border-color: #5a5a5a #eee #eee #5a5a5a; overflow: hidden; }
 #pipLabel { position: absolute; left: 6px; bottom: 4px; font: 13px "DaphneTT", monospace; color: var(--osd); text-shadow: 1px 1px 0 #000; z-index: 3; }
@@ -239,12 +242,15 @@ body.pvlogo #tv, body.pvlogo #cab { visibility: hidden !important; }
 #card.min .clogo { display: none; }
 body.cabinet #pad { display: none !important; }
 body.ownvideo #vid { opacity: 0 !important; }
+body.uiless #card, body.uiless #banner, body.uiless #rbtn, body.uiless #toast, body.uiless #osd { display: none !important; }
 body.crtfx #ov { visibility: hidden !important; }
 #cab #ldmiss { position: absolute; inset: 0; z-index: 2; }
 #cab #ldmiss .m1 { font-size: clamp(14px, 4vh, 44px); }
 #cab #ldmiss .m2, #cab #ldmiss .m3 { font-size: clamp(9px, 1.6vh, 16px); }
 #cab .cab-coin { position: absolute; left: 6%; top: 88%; width: 13%; height: 5.5%; border-radius: 8px; border: 2px solid #c9a24a; background: linear-gradient(#3a2a10, #1a1206); color: #f2d27a; font: 800 clamp(9px, 1.6vh, 15px) Arial, sans-serif; letter-spacing: .05em; cursor: pointer; touch-action: none; }
 #cab .cab-coin:active { background: #6b4c18; }
+body.stretch #tv { aspect-ratio: auto !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; }
+body.stretch #stage { padding: 0 !important; }
 </style>
 </head>
 <body>
@@ -279,6 +285,7 @@ body.crtfx #ov { visibility: hidden !important; }
       <button data-k="info"><span class="dot" style="background:#1fb34a"></span>I información</button>
       <button data-k="menu"><span class="dot" style="background:#2b6cf0"></span>M menú</button>
       <button data-k="rec"><span class="dot" style="background:#9b59ff"></span>R récords · P jugador</button>
+      <button data-k="filt" id="gfilt" title="PP = playable placeholder (recreación jugable de un juego perdido)"><span class="dot" style="background:#ff8a1f"></span>F lista: TODOS</button>
       <button data-k="close"><span class="dot" style="background:#e8322a"></span>Tab salir</button>
       <div id="entry"></div>
     </div>
@@ -337,6 +344,7 @@ body.crtfx #ov { visibility: hidden !important; }
 
 <!--DDN_DATA-->
 <!--DDN_GAL3-->
+<!--DDN_SBY-->
 <script src="js/fengari-web.js"></script>
 <script src="js/receptor.js"></script>
 </body>

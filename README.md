@@ -3,7 +3,7 @@
 Receptor multijuego de laserdisc con interfaz de cable box de los 90: emulación de
 placas de laserdisc, CED, VHD y FMV (Dragon's Lair, Firefox, Cube Quest, Star Rider,
 Freedom Fighter, COPS, Galaxian³, American Laser Games, Casino Strip, juegos MSX/VHD
-y fangames). Este repositorio trae el código fuente para que cualquiera pueda
+y playable placeholders). Este repositorio trae el código fuente para que cualquiera pueda
 compilarlo, mejorarlo o convertirlo en una aplicación Python.
 
 ## Estructura
@@ -18,6 +18,7 @@ tools/
   make_frontend.py  versión sin interfaz para frontends: un .bat por juego + build_windows.bat
   html2pydaphne.py  convierte un receptor HTML (un archivo, carpeta o zip) en app PyDaphne
 roms/           pon aquí tus zips (no se incluyen)
+drivers_ref/    drivers MAME de referencia de los playable placeholders (atomcast.cpp)
 the act game/   kit de recompilación de The Act (motor "decaf", recompilador Thumb-2 → JS, build_act.py)
 ```
 
@@ -87,3 +88,22 @@ Efecto CRT NTSC con sprite blending en MENÚ › Imagen y sonido.
 ## Licencia
 
 GPL-3.0-or-later. Ver `NOTICE.md` para los componentes de terceros.
+
+## Playable placeholders
+
+Algunos canales son **playable placeholders**: juegos de laserdisc que nunca se
+volcaron (o nunca salieron) y que aquí corren con un programa y una placa
+reconstruidos para manejar el disco que sí existe. No son el juego original; son
+recreaciones jugables marcadas como tales en todas partes:
+
+| Canal | Sigla | Juego | Placa reconstruida |
+|------:|-------|-------|--------------------|
+| 228 | TGR  | Top Gear (Universal 1984)        | "LD-Z80": Z80 + LD-V1000 + 2× SN76489 + PCM |
+| 229 | LAZN | Lazon (South Gate 1983)          | LZ-R1: Z80 + TMS9128 + Votrax + CED RCA |
+| 231 | GOLF | Golf Trainer (Atari 1984)        | Jedi (2× 6502, 4 POKEY) + 22VP931 |
+| 235 | ATOM | Atomic Castle (Laser Games 1984) | AC-1: 8088 sin SO + LD-V1000 + AY-3-8910 |
+
+- En el canal se marcan con `placeholder: 1` (src/app.js).
+- La guía los señala con la etiqueta **PP**; la tecla **F** filtra la guía para ver sólo estos.
+- El banner y la ficha dicen PLAYABLE PLACEHOLDER.
+- `make_frontend.py` escribe `"category": "playable_placeholder"` en games.json (las demás entradas son `laserdisc` o `not_laserdisc`).

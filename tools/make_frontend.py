@@ -19,9 +19,13 @@ Salida:
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+HERE = os.path.dirname(os.path.abspath(__file__))
+# funciona dentro de tools/ (código fuente o receptor) o copiado suelto junto a index.html
+ROOT = HERE if (os.path.isdir(os.path.join(HERE, 'pydaphne')) or os.path.isfile(os.path.join(HERE, 'index.html'))) else os.path.dirname(HERE)
+for p in (HERE, os.path.join(ROOT, 'tools')):
+    if p not in sys.path: sys.path.insert(0, p)
 import html2pydaphne as H
+H.ROOT = ROOT
 
 def games_from_engine(engine):
     js = open(os.path.join(engine, 'js', 'receptor.js'), encoding='utf8').read()
@@ -36,11 +40,12 @@ def games_from_engine(engine):
         if not sets:
             am = re.search(r"algGame: '([^']+)'", body)
             if am: sets = [(am.group(1), 'ALG')]
-        out.append({'n': int(m.group(1)), 'call': m.group(2), 'title': title, 'sets': [list(s) for s in sets]})
+        cat = 'playable_placeholder' if re.search(r"\b(placeholder|fangame): 1", body.split('\n')[0]) else ('not_laserdisc' if 'notLD: 1' in body.split('\n')[0] else 'laserdisc')
+        out.append({'n': int(m.group(1)), 'call': m.group(2), 'title': title, 'category': cat, 'sets': [list(s) for s in sets]})
     return out
 
 BAT = r'''@echo off
-rem {title} — PyDaphne sin interfaz.  Uso: {call}.bat [video] [opciones extra]
+rem {title} - PyDaphne sin interfaz.  Uso: {call}.bat [video] [opciones extra]
 set "H=%~dp0.."
 cd /d "%H%"
 set "V="
@@ -85,7 +90,7 @@ Esc cierra el juego y devuelve el control al frontend.
   PyDaphne.bat 304 --set lgpalt --video "D:\\lgp.mp4"
   PyDaphne.bat --list                       (lista de canales, siglas y versiones)
 
-Opciones:  --set VERSION  --start CUADRO  --crt off|scan|ntsc  --freeplay 0|1  --lang es|en|zh|ja|ru
+Opciones:  --set VERSION  --start CUADRO  --stretch (estirada)  --crt off|scan|ntsc  --freeplay 0|1  --lang es|en|zh|ja|ru
            --browser auto|webview|edge|chrome  --windowed  --video URL (YouTube o mp4 en línea)
 
 Ejecutable: build_windows.bat crea dist\\PyDaphneCLI\\PyDaphneCLI.exe (con pywebview, sin consola);
@@ -96,8 +101,18 @@ LaunchBox / Playnite: emulador = bat\\LGP.bat (o PyDaphneCLI.exe 304), parámetr
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('entrada'); ap.add_argument('-o', '--salida', default='PyDaphne_Frontend'); ap.add_argument('--roms', default=None)
+    ap.add_argument('entrada', nargs='?', help='por defecto, la carpeta del receptor donde está este script')
+    ap.add_argument('-o', '--salida', default=None, help='por defecto, PyDaphne_Frontend junto a la carpeta de entrada')
+    ap.add_argument('--roms', default=None)
     a = ap.parse_args()
+    if not a.entrada: a.entrada = ROOT
+    a.entrada = os.path.abspath(a.entrada)
+    base = a.entrada.rstrip('\\/')
+    if not a.salida: a.salida = os.path.join(os.path.dirname(base), 'PyDaphne_Frontend')
+    a.salida = os.path.abspath(a.salida)
+    if os.path.isdir(a.entrada) and a.salida.startswith(base + os.sep):
+        sys.exit('La salida no puede quedar dentro de la carpeta de entrada: ' + a.salida)
+    print('[make_frontend] entrada:', a.entrada); print('[make_frontend] salida :', a.salida)
     src = a.entrada; tmp = None
     if os.path.isdir(src) and os.path.isfile(os.path.join(src, 'src', 'ORDER')):
         tmp = tempfile.mkdtemp(); out = os.path.join(tmp, 'DaphneDiscNetwork')
@@ -110,7 +125,7 @@ def main():
     os.makedirs(os.path.join(out, 'bat'), exist_ok=True)
     for g in gl:
         setarg = ('--set ' + g['sets'][0][0]) if g['sets'] else ''
-        open(os.path.join(out, 'bat', g['call'] + '.bat'), 'w', encoding='utf8', newline='\r\n').write(BAT.format(title=g['title'], call=g['call'], n=g['n'], setarg=setarg))
+        open(os.path.join(out, 'bat', g['call'] + '.bat'), 'w', encoding='utf8', newline='\r\n').write(BAT.format(title=__import__('unicodedata').normalize('NFKD', g['title']).encode('ascii', 'ignore').decode(), call=g['call'], n=g['n'], setarg=setarg))
     open(os.path.join(out, 'PyDaphne.bat'), 'w', newline='\r\n').write('@echo off\r\ncd /d "%~dp0"\r\nif exist PyDaphneCLI.exe ( PyDaphneCLI.exe %* ) else ( python -m pydaphne.cli %* || py -3 -m pydaphne.cli %* )\r\n')
     open(os.path.join(out, 'pydaphne_cli_entry.py'), 'w').write('from pydaphne.cli import main\nmain()\n')
     open(os.path.join(out, 'build_windows.bat'), 'w', newline='\r\n').write(BUILD)

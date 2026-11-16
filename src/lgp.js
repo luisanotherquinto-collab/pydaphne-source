@@ -24,14 +24,20 @@ async function drvLGP(lib, set, env) {
     dst.set((await lib.get(r)).subarray(0, size), off); res.loaded.push(name);
   };
   const a = n => alt ? n + 'a' : n;
-  await pick(a('a02_01') + '.bin', prog, 0x0000, 0x2000); await pick(a('a02_02') + '.bin', prog, 0x2000, 0x2000);
-  await pick(a('a02_03') + '.bin', prog, 0x4000, 0x2000); await pick(a('a02_04') + '.bin', prog, 0x6000, 0x2000);
-  await pick(a('a02_41') + '.bin', prog, 0x8000, 0x2000);
-  await pick('a02_29.bin', snd, 0, 0x2000); await pick('a02_30.bin', snd, 0x2000, 0x2000);
-  for (let i = 0; i < 8; i++) await pick('a02_' + String(6 + i).padStart(2, '0') + '.bin', data, i * 0x4000, 0x4000);
-  for (let i = 0; i < 4; i++) await pick(a('a02_' + (14 + i)) + '.bin', tiles, i * 0x4000, 0x4000);
-  for (let i = 0; i < 10; i++) await pick('a02_' + (19 + i) + '.bin', obj, i * 0x4000, 0x4000);
-  await pick('a02_31.bin', prom, 0x000, 0x100); await pick('a02_33.bin', prom, 0x100, 0x100); await pick('a02_34.bin', prom, 0x200, 0x100);
+  const cc = set === 'cosmosc';            /* Cosmos Circuit: conversión de Luis sobre las placas de LGP (lgp_1.cpp) */
+  const P = n => cc ? 'cc_' + n.slice(4) : n;
+  const ext = { '01': '63', '02': '62', '03': '61', '04': '60', '41': '59', '06': '53', '07': '52', '08': '51', '09': '50', '10': '49', '11': '48', '12': '47', '13': '46',
+    '14': '13', '15': '12', '16': '11', '17': '10', '24': '118', '25': '117', '26': '116', '27': '115', '28': '114', '31': '106', '33': '116', '34': '122' };
+  const nm = (n, shared) => cc ? (shared ? 'a02_' + n.slice(4) + '.' + ({ '09': '50', '19': '140', '20': '139', '21': '138', '22': '137', '23': '136', '29': 'ic11', '30': 'ic17' })[n.slice(4)] : 'cc_' + n.slice(4) + '.' + ext[n.slice(4)]) : n + '.bin';
+  await pick(cc ? nm('a02_01') : a('a02_01') + '.bin', prog, 0x0000, 0x2000); await pick(cc ? nm('a02_02') : a('a02_02') + '.bin', prog, 0x2000, 0x2000);
+  await pick(cc ? nm('a02_03') : a('a02_03') + '.bin', prog, 0x4000, 0x2000); await pick(cc ? nm('a02_04') : a('a02_04') + '.bin', prog, 0x6000, 0x2000);
+  await pick(cc ? nm('a02_41') : a('a02_41') + '.bin', prog, 0x8000, 0x2000);
+  await pick(nm('a02_29', true), snd, 0, 0x2000); await pick(nm('a02_30', true), snd, 0x2000, 0x2000);
+  for (let i = 0; i < 8; i++) { const n = 'a02_' + String(6 + i).padStart(2, '0'); await pick(cc ? nm(n, n === 'a02_09') : n + '.bin', data, i * 0x4000, 0x4000); }
+  for (let i = 0; i < 4; i++) await pick(cc ? nm('a02_' + (14 + i)) : a('a02_' + (14 + i)) + '.bin', tiles, i * 0x4000, 0x4000);
+  for (let i = 0; i < 10; i++) { const n = 'a02_' + (19 + i); await pick(cc ? nm(n, i < 5) : n + '.bin', obj, i * 0x4000, 0x4000); }
+  if (cc) { await pick(nm('a02_31'), prom, 0x000, 0x100); await pick(nm('a02_33'), prom, 0x100, 0x100); await pick(nm('a02_34'), prom, 0x200, 0x100); }
+  if (!cc) { await pick('a02_31.bin', prom, 0x000, 0x100); await pick('a02_33.bin', prom, 0x100, 0x100); await pick('a02_34.bin', prom, 0x200, 0x100); }
   /* paleta: A02-31 azul, A02-33 verde, A02-34 rojo */
   const pal = new Uint32Array(256);
   for (let i = 0; i < 256; i++) pal[i] = rgba((prom[0x200 + i] & 15) * 17, (prom[0x100 + i] & 15) * 17, (prom[i] & 15) * 17);
@@ -169,7 +175,7 @@ async function drvLGP(lib, set, env) {
       const target = ana != null ? ana : keys.L ? 0x40 : keys.R ? -0x40 : 0;
       IN.steer += Math.sign(target - IN.steer) * Math.min(8, Math.abs(target - IN.steer));
       IN.pedal = keys.D ? 0xC0 : 0x78;
-      IN.efd8 = (keys.S ? 0x04 : 0) | (keys.U || keys.B1 ? 0x10 : 0) | (keys.B2 ? 0x40 : 0) | (keys.SV ? 0x02 : 0) | (keys.CLR ? 0x08 : 0);
+      IN.efd8 = (keys.S ? 0x04 : 0) | (keys.U || keys.B1 ? 0x10 : 0) | (keys.B2 ? 0x40 : 0) | (keys.B3 ? 0x20 : 0) | (keys.SV ? 0x02 : 0) | (keys.CLR ? 0x08 : 0);
       if (coinT > 0) { coinT--; IN.efe0 = coinT > 4 ? (IN.efe0 | keys.coinBits) : 0; } else IN.efe0 = 0;
       fieldT0 = m.timeUs; m.runUs(FIELD_US);
       const n = Math.round(SR * FIELD_US / 1e6); let j = 0;
@@ -186,14 +192,14 @@ async function drvLGP(lib, set, env) {
     get freePlay() { return !!(IN.dswc & 1); },
     analog(x) { ana = Math.round((0.5 - x / W) * 0x80); },
     input(sw, d) {
-      const k = { [SW.LEFT]: 'L', [SW.RIGHT]: 'R', [SW.UP]: 'U', [SW.DOWN]: 'D', [SW.BUTTON1]: 'B1', [SW.BUTTON2]: 'B2', [SW.START1]: 'S', [SW.SERVICE]: 'SV', [SW.TEST]: 'CLR' }[sw];
+      const k = { [SW.LEFT]: 'L', [SW.RIGHT]: 'R', [SW.UP]: 'U', [SW.DOWN]: 'D', [SW.BUTTON1]: 'B1', [SW.BUTTON2]: 'B2', [SW.BUTTON3]: 'B3', [SW.START1]: 'S', [SW.SERVICE]: 'SV', [SW.TEST]: 'CLR' }[sw];
       if (k) { keys[k] = d; if (k === 'L' || k === 'R') ana = null; }
       if (d && (sw === SW.COIN1 || sw === SW.COIN2)) { keys.coinBits = sw === SW.COIN1 ? 1 : 2; coinT = 10; }
     },
     gamepad(seat, gp) {
       if (seat) return; let x = gp.axes[0] || 0; if (Math.abs(x) < 0.12) x = 0;
       ana = Math.round(-x * 0x40); const bt = n => !!(gp.buttons[n] && gp.buttons[n].pressed);
-      keys.B1 = bt(0) || bt(7); keys.B2 = bt(1) || bt(6); keys.D = bt(2); if (bt(9)) keys.S = true; else if (keys.S && !bt(9)) keys.S = false;
+      keys.B1 = bt(0) || bt(7); keys.B2 = bt(1) || bt(6); keys.B3 = bt(3) || bt(5); keys.D = bt(2); if (bt(9)) keys.S = true; else if (keys.S && !bt(9)) keys.S = false;
     },
     draw(buf) {
       buf.fill(0);
