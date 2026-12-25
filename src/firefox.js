@@ -211,8 +211,11 @@ class VP931 {
       else if ((c[1] & 0xF0) === 0xF0) { const st = L.status; L.frame = Math.max(1, L.frame - ((c[1] & 15) * 100 + bcd(c[2]))); L.status = st === LDP_PAUSED ? LDP_PAUSED : LDP_PLAYING; L.note('SKIP'); }
     } else if (hi === 0xF0 || hi === 0xD0 || hi === 0xE0) {
       const f = (c[0] & 15) * 10000 + bcd(c[1]) * 100 + bcd(c[2]);
+      this.playAfter = hi === 0xF0;
+      /* Firefox repite la búsqueda en cada campo mientras no llega: el brazo sigue su viaje, sólo cambia el destino */
+      if (L.status === LDP_SEARCHING) { if (f !== L.target) { L.target = f; L.note('SEARCH ' + f); } return; }
       const dist = Math.abs(f - L.frame); L.searchFields = dist < 3 ? 1 : Math.min(40, 2 + Math.floor(dist / 900));
-      L.search(f, false); this.playAfter = hi === 0xF0;
+      L.search(f, false);
     }
   }
   /* un campo de video: devuelve true si hay datos (DAV → FIRQ) */
@@ -223,7 +226,7 @@ class VP931 {
     this.fieldN ^= 1;
     if (this.inReset) { this.out = [0, 0, 0, 2, 0, 0]; this.outIdx = 0; return true; }
     const f = L.frame, d = [f / 10000 | 0, (f / 1000 | 0) % 10, (f / 100 | 0) % 10, (f / 10 | 0) % 10, f % 10];
-    this.out = [(this.fieldN === 0 ? 0xF8 : 0xA8) | (d[0] & 7), (d[1] << 4) | d[2], (d[3] << 4) | d[4], L.status === LDP_SEARCHING ? 0x20 : 0, 0, 0];
+    this.out = [(this.fieldN === 0 ? (this.bcdHi ? 0xF0 : 0xF8) : (this.bcdHi ? 0xA0 : 0xA8)) | (d[0] & 7), (d[1] << 4) | d[2], (d[3] << 4) | d[4], L.status === LDP_SEARCHING ? 0x20 : 0, 0, 0];
     this.outIdx = 0; return true;
   }
 }
@@ -238,7 +241,12 @@ async function drvFirefox(lib, set, env) {
   const spal = new Uint8Array(0x300), tpal = new Uint8Array(0x300), nv = new Uint8Array(0x100);
   try { const s = localStorage.getItem('ddn.nv.' + set); if (s) nv.set(JSON.parse(s)); } catch (e) {}
   const m = new Machine(), ldp = new LDP(29.97), vp = new VP931(ldp);
-  ldp.squelchSearch = true;
+  /* Firefox brinca ~91 cuadros cada segundo entre pistas intercaladas y el 22VP931 lo hace dentro del borrado vertical:
+     sólo se apaga la imagen en los viajes largos */
+  let sqFrom = 0; { const se = ldp.search.bind(ldp); ldp.search = (f, p) => { sqFrom = ldp.frame; return se(f, p); }; }
+  ldp.tight = true;   /* pistas intercaladas cada segundo: el video debe seguir cada brinco */
+  Object.defineProperty(ldp, 'squelchSearch', { get: () => Math.abs(ldp.target - sqFrom) > 300 });
+  if (set === 'bsgalacr') vp.bcdHi = true;   /* el programa restaurado lee el dígito de decenas de millar con AND #$0F */
   const pk = [0, 1, 2, 3].map(() => makePOKEY(14318181 / 8, env.sampleRate));
   let bank = 0, sprBank = 0, discData = 0, discRead = 0, latch0 = 0, latch1 = 0, sndHeld = false;
   let sl1 = 0, sl1p = false, sl2 = 0, sl2p = false, adcCh = 0, vblank = false;
@@ -253,7 +261,8 @@ async function drvFirefox(lib, set, env) {
     const prev = which ? latch1 : latch0, now = st ? prev | (1 << bit) : prev & ~(1 << bit);
     if (which) { latch1 = now; return; }
     latch0 = now;
-    if (bit === 1 && ((prev ^ now) & 2)) { sndHeld = !!st; snd.held = sndHeld; if (st) { sl1p = sl2p = false; } else snd.reset(); }
+    if (bit === 1 && ((prev ^ now) & 2)) { sndHeld = set === 'bsgalacr' ? !st : !!st;   /* bsgalacr: el programa restaurado deja el bit en 1 para que el sonido corra */
+      snd.held = sndHeld; if (st) { sl1p = sl2p = false; } else snd.reset(); }
     if (bit === 2 && st && !(prev & 4)) { try { localStorage.setItem('ddn.nv.' + set, JSON.stringify(Array.from(nv))); } catch (e) {} }
     if (bit === 4) ldp.audio2 = !!st; if (bit === 5) ldp.audio1 = !!st;
     if (bit === 6) vp.reset(!st);
@@ -297,7 +306,7 @@ async function drvFirefox(lib, set, env) {
         case 0x00: cpu.irq(false); return;
         case 0x08: C('rstfirq'); cpu.firq(false); return;
         case 0x10: return;
-        case 0x18: C('dskread'); discRead = vp.read(); if (vp.dav) m.after(60, () => cpu.firq(true)); return;
+        case 0x18: C('dskread'); discRead = vp.read(); if (vp.dav) m.after(60, () => { if (vp.dav) cpu.firq(true); }); return;
         case 0x20: adcCh = a & 3; return;
         case 0x30: cpu.reset(); return;
         case 0x80: latchWrite(0, a & 7, v & 0x80); return;
@@ -333,7 +342,12 @@ async function drvFirefox(lib, set, env) {
   m.every(FIELD_US, () => {
     vblank = true; m.after(44 * lineUs, () => { vblank = false; });
     for (const l of [140, 268, 396, 524]) m.after(l * lineUs, () => cpu.irq(true));
-    if (vp.field()) cpu.firq(true);
+    /* el 22VP931 entrega sus 6 bytes con el campo ya empezado, después de la 1.ª IRQ (que pone en 1 el contador $59 como
+       "todavía no llega") y antes de la 3.ª (que los usa).  Al darlos justo en el VBLANK el programa los descartaba:
+       nunca supo en qué cuadro iba el disco y no mandaba ninguna búsqueda. */
+    if (set === 'bsgalacr') { if (vp.field()) cpu.firq(true); }
+    else { vp.cmd = [];   /* cada campo empieza una orden nueva de 3 bytes */
+      const had = vp.field(); if (had) { vp.outIdx = 99; m.after(70 * lineUs, () => { vp.outIdx = 0; cpu.firq(true); }); } }
   });
   const W = 368, H = 480;
   const decodeTile = new Uint8Array(0x4000);

@@ -4,48 +4,76 @@
  *  y sub-ROM (IC034). El juego controla el VHD con sentencias de BASIC
  *  CALL VP("comando"[,variable]) — descubierto desensamblando TIME — así que
  *  aquí una ROM de extensión diminuta en el slot 2 atiende CALL VP y el
- *  reproductor se emula en alto nivel (comandos G<cuadro>, P, S+0, S+01,
- *  S+1/32, E, estado S1 → 12 ocupado, 14 hecho, 13 error, 0 quieto, 11 en marcha).
+ *  reproductor se emula en alto nivel (ver VHDPlayer).
  *  VDP V9938 parcial: modos compatibles TMS9918, paleta de 9 bits, S#0-S#2.
  * ========================================================================== */
 'use strict';
+/* Reproductor VHD del HC-95 en alto nivel.  Protocolo sacado de los cuatro programas (Time Gal, Thunder Storm,
+ * Road Blaster y Birdie Try) y tiempos medidos cuadro a cuadro en una captura de la máquina real (Time Gal, 98 búsquedas).
+ *   G<cuadro>  busca: la pantalla se va a negro en cuanto se acepta y vuelve en el cuadro pedido. Tarda ~1.8 s casi
+ *              sin importar la distancia (el VHD no tiene surcos: el brazo salta), y un poco más si cruza medio disco.
+ *   P, S1, S+01  reproducir ×1     S+1/32, S1/8  cámara lenta     S-1/8  cámara lenta en reversa
+ *   S0, S+0      pausa             J±n           salta n cuadros sin búsqueda       E  expulsar/parar
+ * CALL VP("S1",A): byte bajo = 12 buscando, 14 llegó, 13 error, 0 en marcha, 11 cámara lenta, 4 en pausa,
+ *   $F7 bajando el disco, $FA parado, $F6 arrancando.  Time Gal espera el 4 después de P + S+0 cada vez que pierdes:
+ *   antes aquí se contestaba 0 y el juego se quedaba colgado para siempre.
+ */
+const VHD_SEEK = 1.82, VHD_SEEK_FAR = 1.3e-5;   // segundos; segundos por cuadro de distancia
+const VHD_LAG = 12;                             // campos entre que vuelve el video y que el estado pasa de 14 a 0 (el texto del MSX sale 8 cuadros después)
+const VHD_UNMUTE = 3;                             // el video se destapa 3 cuadros después del pedido (así no se cuela el final de la toma anterior)
 class VHDPlayer {
-  constructor(now) { this.now = now; this.frame = 1; this.frac = 0; this.mode = 'still'; this.speed = 1; this.busyUntil = 0; this.q = []; this.final = 0; this.log = []; this.target = 1; this.searching = false; }
+  constructor(now) {
+    this.now = now; this.frame = 1; this.frac = 0; this.mode = 'still'; this.speed = 1; this.final = 4; this.log = [];
+    this.target = 1; this.searching = false; this.seekTo = 1; this.seekLeft = 0;
+    this.need12 = false; this.done = false; this.lag = 0;    // 12 y 14 se entregan por lo menos una vez aunque el juego pregunte tarde
+    this.skips = null;                                       // {cuadro: cuadro} donde el mp4 trae una toma más larga que el disco
+    this.trans = null;                                       // [campos, estado] mientras el disco sube, baja o arranca
+  }
+  run(speed) { this.mode = 'play'; this.speed = speed; this.final = Math.abs(speed) < 1 ? 11 : 0; }
+  hold() { this.mode = 'still'; this.final = 4; }
   cmd(s) {
     if (this.log.length > 40) this.log.shift(); this.log.push(s);
-    let fin = 0, wait = 4;
     for (const c of s.split(':')) {
-      const m = c.match(/^([A-Z]+)([+-]?)(.*)$/); if (!m) continue;
-      const op = m[1], arg = m[3];
-      if (op === 'G' && arg !== '') { const f = parseInt(arg, 10) || 1; const d = Math.abs(f - this.frame); this.target = f; this.searching = true; this.mode = 'still'; wait = Math.max(4, Math.round((300 + Math.min(2500, d * 0.35)) / 16.7)); this.seekTo = f; this.seekLeft = wait * 2; fin = 0; }
-      else if (op === 'P') { this.mode = 'play'; this.speed = 1; fin = 0; }   /* P = reproducir */
-      else if (op === 'S' && m[2] === '+') {
-        if (arg === '0') { this.mode = 'still'; fin = 0; }
-        else if (arg.includes('/')) { const [a, b] = arg.split('/').map(Number); this.mode = 'play'; this.speed = (a || 1) / (b || 1); fin = 11; }   /* S+1/32 = cámara lenta 1/32: pantalla "PUSH 1 OR 2 PLAYER" (comprobado con el gameplay real) */
-        else { const n = parseInt(arg, 10) || 1; this.mode = 'play'; this.speed = n; fin = 0; }   /* S+01 = avance a velocidad ×1 */
-      } else if (op === 'S' && m[2] === '-') { this.mode = 'still'; fin = 0; }
-      else if (op === 'E') { this.mode = 'still'; fin = 0; }
-      else if (op === 'S' && m[2] === '' && /^\d+$/.test(arg)) { const n = +arg; if (n) { this.mode = 'play'; this.speed = n; } else this.mode = 'still'; fin = 0; }   /* "S1" en un comando = avanzar ×1 (Birdie Try) */
+      const m = c.replace(/\s+/g, '').match(/^([A-Z]+)([+-]?)(.*)$/); if (!m) continue;
+      const op = m[1], sg = m[2], arg = m[3];
+      if (op === 'G' && arg !== '') {
+        const f = Math.max(1, parseInt(arg, 10) || 1), d = Math.abs(f - this.frame);
+        if (this.mode === 'stop') this.trans = null;
+        this.target = this.seekTo = f; this.searching = true; this.hold(); this.final = 14;
+        this.seekLeft = Math.round((d < 2 ? 0.4 : VHD_SEEK + d * VHD_SEEK_FAR) * 59.94);
+        this.need12 = true; this.done = false;
+      } else if (op === 'P') {
+        if (this.mode === 'stop') { this.trans = [90, 0xF6]; this.frame = 1; this.frac = 0; }
+        this.run(1);
+      } else if (op === 'S') {
+        const [a, b] = arg.split('/').map(Number);
+        if (!a) this.hold(); else this.run((sg === '-' ? -1 : 1) * a / (b || 1));
+      } else if (op === 'J' && arg !== '') { this.frame = Math.max(1, this.frame + (sg === '-' ? -1 : 1) * (parseInt(arg, 10) || 0)); this.frac = 0; }
+      else if (op === 'E') { this.mode = 'stop'; this.final = 0xFA; this.searching = this.need12 = this.done = false; this.trans = [90, 0xF7]; }
     }
-    /* secuencia de estado que espera el juego: 12 (aceptado/ocupado) … 14 (hecho) … final */
-    this.q = []; for (let i = 0; i < wait; i++) this.q.push(12); this.q.push(14, 14); this.final = fin;
   }
   gotoFrame(f) { this.cmd('G' + Math.max(1, Math.round(f))); }
   status() {
-    if (this.q.length) {
-      const v = this.q.shift();
-      if (v === 14 && this.searching) { this.searching = false; this.frame = this.seekTo; this.frac = 0; }
-      return v;
-    }
+    if (this.trans) return this.trans[1];
+    if (this.searching || this.need12) { this.need12 = false; return 12; }
+    if (this.done) { if (this.lag <= 0) this.done = false; return 14; }
     return this.final;
   }
   field() {
-    if (this.searching && --this.seekLeft <= 0) { this.searching = false; this.frame = this.seekTo; this.frac = 0; }
-    if (this.mode === 'play' && !this.searching) { this.frac += this.speed / 2; while (this.frac >= 1) { this.frac -= 1; this.frame++; } }
+    if (this.trans && --this.trans[0] <= 0) this.trans = null;
+    if (this.lag > 0) this.lag--;
+    if (this.searching) {
+      if (--this.seekLeft <= 0) { this.searching = false; this.frame = this.seekTo + (this.mode === 'play' && this.speed === 1 ? VHD_UNMUTE : 0); this.frac = 0; this.done = true; this.lag = VHD_LAG; }
+    } else if (this.mode === 'play' && !this.trans) {
+      this.frac += this.speed / 2;
+      while (this.frac >= 1) { this.frac -= 1; this.frame++; if (this.skips && this.skips[this.frame]) this.frame = this.skips[this.frame]; }
+      while (this.frac < 0) { this.frac += 1; if (this.frame > 1) this.frame--; }
+    }
   }
+  get blank() { return this.searching || this.mode === 'stop' || !!this.trans; }
   /* interfaz para DiscVideo */
   get status_() { return 0; }
-  get fps() { return 29.97; } get speedNum() { return this.speed >= 1 ? 1 : 1; } get speedDen() { return this.speed >= 1 ? 1 : Math.round(1 / this.speed); }
+  get fps() { return 29.97; } get speedNum() { return 1; } get speedDen() { return Math.abs(this.speed) >= 1 ? 1 : Math.round(1 / Math.abs(this.speed)); }
 }
 
 async function drvHC95(lib, set, env) {
@@ -104,6 +132,10 @@ async function drvHC95(lib, set, env) {
   let vLatch = -1, palLatch = -1;
   const now = () => m.timeUs + (cpu ? (cpu.cur - cpu.z.cyc) / 3.579545 : 0);
   const vhd = new VHDPlayer(now);
+  /* time_gal_vhd_clean.mp4 va a 30 c/s exactos: el cuadro G está en G/30 s (con 29.97 se iba quedando atrás, 1.6 s al final).
+   * Escena del cuadro 47343: su primera toma dura 33 cuadros más que en el disco de la captura real; se recorta en el corte. */
+  const discFps = set === 'timegal' ? 30 : 29.97;
+  if (set === 'timegal') vhd.skips = { 47403: 47436 };
   let cpu;
   /* ---------- slots */
   const pageSlot = p => (slotReg >> (p * 2)) & 3;
@@ -287,7 +319,7 @@ async function drvHC95(lib, set, env) {
       if (map[sw]) G.msxKey(map[sw], d);
     },
     draw(buf) {
-      const pix = core.render(), bd = core.reg[7] & 15, live = vhd.mode === 'play' || !vhd.searching;
+      const pix = core.render(), bd = core.reg[7] & 15, live = !vhd.blank;
       for (let i = 0; i < 256 * 192; i++) { let c = pix[i]; if (c === 0) c = bd; buf[i] = c === 0 ? (live ? 0 : rgba(0, 0, 0)) : vpal[c]; }
     },
     sample() { return psg.sample(); },
@@ -296,8 +328,8 @@ async function drvHC95(lib, set, env) {
   /* objeto para DiscVideo */
   G.ldp = {
     get frame() { return vhd.searching ? vhd.target : vhd.frame; }, get frac() { return vhd.frac; },
-    get status() { return vhd.searching ? LDP_SEARCHING : vhd.mode === 'play' ? LDP_PLAYING : LDP_PAUSED; },
-    get target() { return vhd.target; }, fps: 29.97, get speedNum() { return vhd.speed >= 1 ? Math.round(vhd.speed) : 1; }, get speedDen() { return vhd.speed >= 1 ? 1 : Math.round(1 / vhd.speed); },
+    get status() { return vhd.blank ? LDP_SEARCHING : vhd.mode === 'play' && vhd.speed > 0 ? LDP_PLAYING : LDP_PAUSED; },
+    get target() { return vhd.searching ? vhd.target : vhd.frame; }, fps: discFps, get speedNum() { return vhd.speed >= 1 ? Math.round(vhd.speed) : 1; }, get speedDen() { return vhd.speedDen; },
     audio1: true, audio2: true, get curFrame() { return vhd.frame; }, log: vhd.log, squelchSearch: true
   };
   return G;

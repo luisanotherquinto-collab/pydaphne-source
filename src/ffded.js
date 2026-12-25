@@ -1348,7 +1348,7 @@ async function drvFreedomFighter(lib, set, env) {
   const rom = new Uint8Array(0x60000).fill(0xff);
   for (const [a, c, o] of [['FFL2010A', 'FFL2010C', 0], ['FFL209A', 'FFL209C', 0x10000], ['FFL208A', 'FFL208C', 0x20000], ['FFL207A', 'FFL207C', 0x30000], ['FFL1745A', 'FFL1745C', 0x50000]]) if (R[a] && R[c]) rom.set(il(R[a], R[c]), o);
   const b64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
-  const snd = new FFCORE.FFSound(R.FFA61A || new Uint8Array(0x8000), ['FFA41FG','FFA41E','FFA41D','FFA41BC','FFA42FG','FFA42E','FFA42D','FFA42BC'].map(n => R[n] || new Uint8Array(0x8000)), { cvsdBase: 100000 });
+  const snd = new FFCORE.FFSound(R.FFA61A || new Uint8Array(0x8000), ['FFA41FG','FFA41E','FFA41D','FFA41BC','FFA42FG','FFA42E','FFA42D','FFA42BC'].map(n => R[n] || new Uint8Array(0x8000)), { cvsdBase: 200000 });   /* reloj de bits CVSD: 200 kHz (con 100 kHz las voces y efectos salían graves y lentos) */
   const m = new FFCORE.FFMachine(rom, { sound: snd }); m.reset();
   let eep = null; try { const s = localStorage.getItem('ffr_eep'); if (s) eep = b64(s); } catch (e) {}
   m.eep.set(eep || b64(FF_DEFAULT_EEP));
@@ -1360,6 +1360,8 @@ async function drvFreedomFighter(lib, set, env) {
     get status() { return vp.searching ? LDP_SEARCHING : moving ? LDP_PLAYING : LDP_PAUSED; },
     get target() { return vp.frame; }, fps: 29.97, speedNum: 1, speedDen: 1,
     get audio1() { return !vp.resetState; }, get audio2() { return !vp.resetState; }, squelchSearch: false,
+    get running() { return !!vp.playing && !vp.searching; }, tight: true,       /* `status` parpadea con cada salto; esto no */
+    get pane() { return { box: [0, 0, 1, 1], src: m.expanderOn ? [(m.expanderStart - 28) / 640, 0, 0.5, 1] : [0, 0, 1, 1] }; },
     get log() { return vp.log.slice(-6); }
   };
   const aq = []; let fc = 0, kx = 0, ky = 0, sx = 128, sy = 128, useKeys = false;
@@ -1367,8 +1369,13 @@ async function drvFreedomFighter(lib, set, env) {
   let cv = null, cx = null, img = null, ldc = null, ldx = null;
   if (typeof document !== 'undefined') { ldc = document.createElement('canvas'); ldc.width = 640; ldc.height = 240; ldx = ldc.getContext('2d', { willReadFrequently: true }); }
   const palR = new Uint32Array(256), palT = new Uint8Array(256), objBuf = new Uint8Array(W * H);
-  const compose = (out, L, transparentVideo) => {
-    for (let i = 0; i < 256; i++) { const o = i * 2, c = (m.pal[o] << 8) | m.pal[o + 1]; palT[i] = (c & 0x8000) ? 0 : 1; const r = (c >> 10) & 31, g = (c >> 5) & 31, b = c & 31;
+  /* el gris $E318 de la tabla de colores de la ROM ($54480, color 10) es el de los disparos: en el gabinete se ven
+     azul claro casi cian, así que se pinta así (sale del monitor, no de la ROM). */
+  const FF_FIX = { 0xe318: [21, 27, 30] };
+  let ldU = null;
+  const compose = (out, L, transparentVideo, LU) => {
+    for (let i = 0; i < 256; i++) { const o = i * 2, c = (m.pal[o] << 8) | m.pal[o + 1]; palT[i] = (c & 0x8000) ? 0 : 1; let r = (c >> 10) & 31, g = (c >> 5) & 31, b = c & 31;
+      const fx = FF_FIX[c]; if (fx) { r = fx[0]; g = fx[1]; b = fx[2]; }
       palR[i] = 0xff000000 | (((b << 3) | (b >> 2)) << 16) | (((g << 3) | (g >> 2)) << 8) | ((r << 3) | (r >> 2)); }
     objBuf.fill(0); m.drawObjects(objBuf);
     const start = (m.tms[9] << 7) & 0x1ffff, V = m.vram, exp = m.expanderOn, st = m.expanderStart;
@@ -1376,10 +1383,11 @@ async function drvFreedomFighter(lib, set, env) {
       for (let x = 0; x < W; x++) { const b = V[(rb + (x >> 1)) & 0x1ffff], ob = objBuf[oy + x], idx = ob ? (ob << 4) : ((x & 1) ? (b & 15) : (b >> 4));
         if (!palT[idx]) out[oy + x] = palR[idx];
         else if (L) { let s = exp ? (st - 28 + x) : (x << 1); if (s < 0) s = 0; else if (s > 639) s = 639; const p = (y * 640 + s) * 4; out[oy + x] = 0xff000000 | (L[p + 2] << 16) | (L[p + 1] << 8) | L[p]; }
+        else if (LU) { let s = exp ? (st - 28 + x) : (x << 1); if (s < 0) s = 0; else if (s > 639) s = 639; out[oy + x] = LU[y * 640 + s]; }
         else out[oy + x] = transparentVideo ? 0 : 0xff000000; } }
   };
   const G = {
-    name: set, fps: 29.97, ldp, res, ow: W, oh: H, players: 1,
+    name: set, fps: 29.97, ldp, res, ow: W, oh: H, players: 1, _m: m,
     get videoBlank() { return false; },
     runField() {
       if (useKeys) { sx = Math.max(0, Math.min(255, sx - kx * 4)); sy = Math.max(0, Math.min(255, sy + ky * 4)); m.input.x = sx; m.input.y = sy; }
@@ -1406,9 +1414,19 @@ async function drvFreedomFighter(lib, set, env) {
       if (!img) img = ctx.createImageData(W, H);
       let L = null;
       const own = vid && vid.tagName === 'VIDEO';
-      if (own && vid.readyState >= 2 && !vid.seeking) { ldx.drawImage(vid, 0, 0, 640, 240); G._ld = ldx.getImageData(0, 0, 640, 240).data; }
-      if (own) L = G._ld || null;
-      compose(new Uint32Array(img.data.buffer), L, !own);
+      let LU = null;
+      if (own && ldx) {
+        if (vid.readyState >= 2 && !vid.seeking) { ldx.drawImage(vid, 0, 0, 640, 240); G._ld = ldx.getImageData(0, 0, 640, 240).data; }
+        L = G._ld || null;
+      } else if (own && vid.u32 && vid.readyState >= 2 && vid.width > 0) {
+        /* DLL (GM8): sin DOM; el cuadro del disco llega en vid.u32 y se escala a la línea de 640 del expansor */
+        const vw = vid.width, vh = vid.height, src = vid.u32;
+        if (!ldU) ldU = new Uint32Array(640 * 240);
+        for (let y = 0; y < 240; y++) { const r = Math.min(vh - 1, ((y + 0.5) * vh / 240) | 0) * vw, o = y * 640;
+          for (let s = 0; s < 640; s++) ldU[o + s] = src[r + Math.min(vw - 1, ((s + 0.5) * vw / 640) | 0)]; }
+        LU = ldU;
+      } else if (own && ldU) LU = ldU;
+      compose(new Uint32Array(img.data.buffer), L, !own, LU);
       ctx.putImageData(img, 0, 0);
     },
     draw(buf) { compose(buf, null, true); },

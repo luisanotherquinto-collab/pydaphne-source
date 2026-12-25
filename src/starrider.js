@@ -638,6 +638,7 @@ class StarRider {
   // ======================================================= SC2 blitter (Williams "special chip 2")
   dmaRead(a) {
     a &= 0xFFFF;
+    if ((this.page & 0x1F) === 0x1F && a < 0xA000) return this.vram[a];   // página $FF = DRAM de pantalla: los letreros se arman abajo (renglones $F1-$FF) y de ahí se copian a su lugar
     if (a < 0x8000) {                     // page bit 7 = 'no beam sync' flag for the FIRQ list, not a source select
       const b = this.imageByte(a);
       if (!this.xlatProm) return b;
@@ -831,6 +832,31 @@ root.StarRider = StarRider;
  *  placa (expansor + franja del retrovisor); con YouTube va detrás sin
  *  expansor porque un iframe no se puede dibujar en un canvas.
  * ========================================================================== */
+/* Bezel: las cuatro ventanas del frontal del mueble (medidas en la imagen 640×520), con todo lo demás en negro liso.
+   Tapa además los renglones donde el programa arma sus letreros antes de copiarlos.  Devuelve opacidad 0-255 de 640×512. */
+let srBezelA = null;
+function srBezel() {
+  if (srBezelA) return srBezelA;
+  const W = 640, H = 512, a = srBezelA = new Uint8Array(W * H), N = 4;
+  const main = (x, y) => {                       /* parabrisas: borde de arriba y costados ligeramente curvos */
+    const u = (x - 320) / 320, v = (y - 240) / 240, dx = Math.abs(x - 320);
+    const top = 27 + 11 * u * u, bot = 356.5 - 5 * Math.max(0, 1 - u * u) + 1.5 * u * u, side = 305 - 7 * Math.pow(Math.abs(v), 2.2), r = 14;
+    if (y < top || y > bot || dx > side) return false;
+    const cx = dx - (side - r), ct = top + r - y, cb = y - (bot - r * 0.55);
+    if (cx > 0 && ct > 0 && cx * cx + ct * ct > r * r) return false;
+    if (cx > r * 0.45 && cb > 0) { const q = (cx - r * 0.45) / (r * 0.55), w = cb / (r * 0.55); if (q * q + w * w > 1) return false; }
+    return true;
+  };
+  const box = (x, y, x0, y0, x1, y1, r) => {
+    if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+    const cx = Math.max(x0 + r - x, x - (x1 - r), 0), cy = Math.max(y0 + r - y, y - (y1 - r), 0); return cx * cx + cy * cy <= r * r;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let n = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const X = x + (i + 0.5) / N, Y = y + (j + 0.5) / N;
+      if (Y < 360 ? main(X, Y) : box(X, Y, 16, 376, 176, 480, 7) || box(X, Y, 199, 366, 433, 480, 5) || box(X, Y, 453, 376, 625, 480, 7)) n++; }
+    a[y * W + x] = 255 - Math.round(n * 255 / (N * N)); }
+  return a;
+}
 async function drvStarRider(lib, set, env) {
   const res = { missing: [], loaded: [] }, roms = {};
   const take = async (s, n, key) => {
@@ -843,7 +869,9 @@ async function drvStarRider(lib, set, env) {
   if (set === 'starridrp3') for (const [n, k] of [['rom_30p3.u8', 'rom_30.u8'], ['rom_31p3.u15', 'rom_31.u15'], ['rom_32p3.u26', 'rom_32.u26'], ['rom_34p3.u45', 'rom_34.u45'], ['rom_35p3.u52', 'rom_35.u52']]) await take('starridrp3', n, k);
   if (set === 'starridr_pif') await take('starrider_pif_update', 'PIFU3new.bin', 'rom_26.u3');
   const M = new SRCORE.StarRider(roms);
-  try { const c = localStorage.getItem('starrider_cmos'); if (c) M.cmos.set(JSON.parse(c)); } catch (e) {}
+  /* la primera vez (sin CMOS guardada) la placa restaura los ajustes de fábrica y espera ADVANCE para seguir: se oprime solo */
+  let firstBoot = 1; const cmKey = 'starrider_cmos' + (set === 'starridr' ? '' : '_' + set);   /* cada versión de CPU guarda sus propios ajustes */
+  try { const c = localStorage.getItem(cmKey); if (c) { M.cmos.set(JSON.parse(c)); firstBoot = 0; } } catch (e) {}
   M.audio.rate = env.sampleRate || 44100;
   const LD = M.ld, hist = [];
   let rateEst = 1;
@@ -853,31 +881,36 @@ async function drvStarRider(lib, set, env) {
     get target() { return LD.frame; }, fps: 29.97,
     get speedNum() { return Math.max(1, Math.round(rateEst * 100)); }, speedDen: 100,
     get audio1() { return !LD.audioMute; }, get audio2() { return !LD.audioMute; }, squelchSearch: true,
-    get log() { return LD.cmdLog.slice(-6).map(v => v.toString(16)); }
+    get log() { return LD.cmdLog.slice(-6).map(v => v.toString(16)); },
+    /* con YouTube el disco no pasa por el lienzo: aquí va el mismo recorte que hace la placa (fuente 748×480 → 640×512).
+       pane = franja de arriba, que el expansor estira al doble; strip = franja del retrovisor, que nunca se expande */
+    get pane() { const e = M.expandEnabled(); return { box: [0, 29 / 512, 1, 330 / 512], src: e ? [(1073 - 2 * M.expanderRaw()) / 1496, 0, 320 / 748, 330 / 480] : [54 / 748, 0, 640 / 748, 330 / 480] }; },
+    strip: { box: [0, 359 / 512, 1, 122 / 512], src: [54 / 748, 330 / 480, 640 / 748, 122 / 480] }
   };
   const I = M.inputs; let steer = 32, thr = 0, keys = {}, coinQ = 0, ana = null;
   const aq = []; let aqR = 0;
   const fgc = typeof document !== 'undefined' ? document.createElement('canvas') : null, fg32 = new Uint32Array(320 * 256);
-  let fgx = null, fgImg = null, bgc = null, bgx = null, bgValid = false;
+  let fgx = null, fgImg = null, bgc = null, bgx = null, bgValid = false, bzc = null;
   if (fgc) { fgc.width = 320; fgc.height = 256; fgx = fgc.getContext('2d'); fgImg = fgx.createImageData(320, 256); bgc = document.createElement('canvas'); bgc.width = 748; bgc.height = 480; bgx = bgc.getContext('2d'); }
   const G = {
     name: set, fps: 29.97, ldp, res, ow: 640, oh: 512, players: 1,
-    get videoBlank() { return false; },
+    get videoBlank() { return false; }, expRaw: () => M.expandEnabled() ? M.expanderRaw() : -1,
     runField() {
       if (ana != null) steer = ana; else if (keys.L) steer = Math.max(0, steer - 1); else if (keys.R) steer = Math.min(63, steer + 1); else steer += steer < 32 ? 1 : steer > 32 ? -1 : 0;
       thr = keys.U ? Math.min(15, thr + 1) : Math.max(0, thr - 1);
       I.steer = steer; I.throttle = thr; I.brake = keys.D ? 2 : 0; I.turbo = keys.B1 ? 1 : 0; I.hilo = keys.B2 ? 1 : 0;
       I.start1 = keys.S1 ? 1 : 0; I.start2 = keys.S2 ? 1 : 0; I.advance = keys.ADV ? 1 : 0; I.tilt = 0;
+      if (firstBoot && ++firstBoot > 5700 && firstBoot < 5720 || firstBoot > 6600 && firstBoot < 6620 && LD.frame === 234) I.advance = 1;
       I.coin = coinQ; coinQ = 0;
       M.runField();
       const a = M.takeAudio(); for (let i = 0; i < a.length; i += 2) aq.push((a[i] + a[i + 1]) * 0.5); if (aq.length > 20000) aq.splice(0, aq.length - 20000);
       hist.push(LD.frame); if (hist.length > 12) hist.shift();
       rateEst = hist.length > 1 ? (hist[hist.length - 1] - hist[0]) / (hist.length - 1) * 59.94 / 29.97 : 0;
-      if (M.cmosDirty && M.frameNo % 120 === 0) { try { localStorage.setItem('starrider_cmos', JSON.stringify([...M.cmos])); } catch (e) {} M.cmosDirty = false; }
+      if (M.cmosDirty && M.frameNo % 120 === 0) { try { localStorage.setItem(cmKey, JSON.stringify([...M.cmos])); } catch (e) {} M.cmosDirty = false; }
     },
     analog(x) { ana = Math.max(0, Math.min(63, Math.round(x / 640 * 63))); },
     input(sw, d) {
-      const m = { [SW.LEFT]: 'L', [SW.RIGHT]: 'R', [SW.UP]: 'U', [SW.DOWN]: 'D', [SW.BUTTON1]: 'B1', [SW.BUTTON2]: 'B2', [SW.START1]: 'S1', [SW.START2]: 'S2', [SW.TEST]: 'ADV' }[sw];
+      const m = { [SW.LEFT]: 'L', [SW.RIGHT]: 'R', [SW.UP]: 'U', [SW.DOWN]: 'D', [SW.BUTTON1]: 'B1', [SW.BUTTON2]: 'B2', [SW.START1]: 'S1', [SW.START2]: 'S2', [SW.TEST]: 'ADV', [SW.ADVANCE]: 'ADV' }[sw];   /* 8 (F2 de MAME) o 0: Advance */
       if (m) { keys[m] = d; if (m === 'L' || m === 'R') ana = null; }
       if (d && sw === SW.COIN1) coinQ |= 1; if (d && sw === SW.COIN2) coinQ |= 2;
       if (d && sw === SW.SERVICE) I.auto ^= 1;
@@ -898,9 +931,15 @@ async function drvStarRider(lib, set, env) {
       }
       M.render(fg32, true); fgImg.data.set(new Uint8ClampedArray(fg32.buffer)); fgx.putImageData(fgImg, 0, 0);
       cx.imageSmoothingEnabled = false; cx.drawImage(fgc, 0, 0, 640, 512);
-      cx.fillStyle = '#000'; cx.fillRect(0, 462, 640, 50); cx.fillRect(630, 0, 10, 512);
+      if (!bzc) { const a = srBezel(); bzc = document.createElement('canvas'); bzc.width = 640; bzc.height = 512; const q = bzc.getContext('2d'), d = q.createImageData(640, 512); for (let i = 0; i < a.length; i++) d.data[i * 4 + 3] = a[i]; q.putImageData(d, 0, 0); }
+      cx.drawImage(bzc, 0, 0);
     },
-    draw(buf) { M.render(fg32, true); for (let y = 0; y < 512; y++) for (let x = 0; x < 640; x++) buf[y * 640 + x] = fg32[(y >> 1) * 320 + (x >> 1)]; },
+    draw(buf) {
+      M.render(fg32, true); const a = srBezel();
+      for (let y = 0; y < 512; y++) for (let x = 0; x < 640; x++) { const o = y * 640 + x, k = a[o], c = fg32[(y >> 1) * 320 + (x >> 1)];
+        if (k === 255) buf[o] = 0xFF000000; else if (!k) buf[o] = c; else if (!c) buf[o] = (k << 24) >>> 0;
+        else { const m = 255 - k; buf[o] = (0xFF000000 | (((c >> 16 & 255) * m / 255) << 16) | (((c >> 8 & 255) * m / 255) << 8) | ((c & 255) * m / 255)) >>> 0; } }
+    },
     sample() { return aqR < aq.length ? aq.shift() : 0; },
     status() { return 'main PC ' + M.main.pc.toString(16) + ' · PR-8210A ' + LD.frame + (LD.seekFields ? ' busca' : LD.playing ? ' play' : ' still'); }
   };

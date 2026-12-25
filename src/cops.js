@@ -550,7 +550,7 @@ class LDP1450 {
         else if (cmd === 1) this.submode = SUB.UI_S1;
         else if (cmd === 2) this.submode = SUB.UI_W;
         this.queueReply(0x0A, 4.3); return;
-      case SUB.UI_M1: this.uiX = cmd & 0x3F; this.submode = SUB.UI_M2; this.queueReply(0x0A, 4.3); return;
+      case SUB.UI_M1: this.uiX = cmd & 0x7F; this.submode = SUB.UI_M2; this.queueReply(0x0A, 4.3); return;
       case SUB.UI_M2: this.uiY = cmd & 0x3F; this.submode = SUB.UI_M3; this.queueReply(0x0A, 4.3); return;
       case SUB.UI_M3: this.uiMode = cmd; this.submode = SUB.NORMAL; this.queueReply(0x0A, 4.3); return;
       case SUB.UI_S1: this.uiCharIdx = cmd & 0x1F; this.submode = SUB.UI_S2; this.queueReply(0x0A, 4.3); return;
@@ -681,7 +681,7 @@ class LDP1450 {
       chars.push(this.uiChars[i]);
     }
     return {
-      text: chars.map(c => (c >= 32 && c < 127) ? String.fromCharCode(c) : ' ').join(''),
+      text: chars.map(c => (c >= 32 && c < 127) || c === 0x13 ? String.fromCharCode(c) : ' ').join(''),
       x: this.uiX, y: this.uiY, mode: this.uiMode,
       charW: TEXT_SIZE[this.uiMode & 3], charH: TEXT_SIZE[(this.uiMode >> 2) & 3],
       threeLine: !!(this.uiMode & 0x10), blueScreen: !!(this.uiMode & 0x80),
@@ -827,6 +827,7 @@ const DIGIT_BITSWAP = [4, 5, 12, 1, 0, 11, 10, 6, 7, 2, 9, 3, 15, 8, 14, 13];
 const SYSTEMS = {
   cops:     { guns: true,  cdrom: true,  steer: true,  rtc: false, serial: 'dacia', io1: 'cops', title: 'Cops (USA)' },
   copsuk:   { guns: true,  cdrom: true,  steer: true,  rtc: false, serial: 'dacia', io1: 'cops', title: 'Cops (UK)' },
+  sviper:   { guns: true,  cdrom: true,  steer: true,  rtc: false, serial: 'dacia', io1: 'cops', title: 'Street Viper (romhack de COPS)' },
   revlatns: { guns: false, cdrom: false, steer: false, rtc: true,  serial: 'dacia', io1: 'quiz', title: 'Revelations' },
   visnqust: { guns: false, cdrom: false, steer: false, rtc: false, serial: 'acia',  io1: 'quiz', title: 'Vision Quest' }
 };
@@ -1092,6 +1093,9 @@ return { CopsMachine };
 })();
 function segPolys(x, y, w, h) {
   const t = Math.max(1.5, w * 0.16), mx = x + w / 2, my = y + h / 2;
+  /* diagonales: banda de grosor ~t entre el centro y la esquina (cuadrilátero convexo) */
+  const diag = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l * t * 0.42, ny = dx / l * t * 0.42;
+    return [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]]; };
   return [
     [[x + t, y], [x + w - t, y], [x + w - t * 1.5, y + t], [x + t * 1.5, y + t]],
     [[x + w, y + t], [x + w, my - t / 2], [x + w - t, my - t], [x + w - t, y + t * 1.5]],
@@ -1103,10 +1107,10 @@ function segPolys(x, y, w, h) {
     [[mx + t / 2, my - t / 2], [x + w - t, my - t / 2], [x + w - t, my + t / 2], [mx + t / 2, my + t / 2]],
     [[mx - t / 3, y + t], [mx + t / 3, y + t], [mx + t / 3, my - t / 2], [mx - t / 3, my - t / 2]],
     [[mx - t / 3, my + t / 2], [mx + t / 3, my + t / 2], [mx + t / 3, y + h - t], [mx - t / 3, y + h - t]],
-    [[x + t * 1.2, y + h - t * 1.2], [x + t * 2.2, y + h - t * 1.2], [mx - t / 2, my + t], [mx - t / 2, my + t * 2]],
-    [[x + t * 1.2, y + t * 1.2], [x + t * 2.2, y + t * 1.2], [mx - t / 2, my - t], [mx - t / 2, my - t * 2]],
-    [[x + w - t * 1.2, y + t * 1.2], [x + w - t * 2.2, y + t * 1.2], [mx + t / 2, my - t], [mx + t / 2, my - t * 2]],
-    [[x + w - t * 1.2, y + h - t * 1.2], [x + w - t * 2.2, y + h - t * 1.2], [mx + t / 2, my + t], [mx + t / 2, my + t * 2]]
+    diag(mx - t * 0.55, my + t * 0.55, x + t * 1.15, y + h - t * 1.15),
+    diag(mx - t * 0.55, my - t * 0.55, x + t * 1.15, y + t * 1.15),
+    diag(mx + t * 0.55, my - t * 0.55, x + w - t * 1.15, y + t * 1.15),
+    diag(mx + t * 0.55, my + t * 0.55, x + w - t * 1.15, y + h - t * 1.15)
   ];
 }
 
@@ -1117,9 +1121,98 @@ function segPolys(x, y, w, h) {
  *  Sony CDU33A, RTC, SN76489. Aquí se conecta al receptor: video por
  *  DiscVideo (mp4 local o en línea), sonido SN76489, pistolas con ratón/mando.
  * ========================================================================== */
+/* dibujo sin canvas (motor de la DLL): polígonos convexos y fuente 8×16 */
+function b64bin(str) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', o = []; let b = 0, n = 0;
+  for (const ch of str) { const v = A.indexOf(ch); if (v < 0) continue; b = (b << 6) | v; n += 6; if (n >= 8) { n -= 8; o.push((b >> n) & 255); } }
+  return new Uint8Array(o); }
+const COPS_FONT = (() => { const b = b64bin('AAAAAAAAAAAAAAAAAAAAAAAAAAAYGBgYGBgAGBgAAAAAAAAAZGRkZAAAAAAAAAAAAAAAAAASFn80LP5oWAAAAAAAABgYPHx4PB4efjwYGAAAAAAAcNDQdhhOCwsOAAAAAAAAADhkcDB7385ufwAAAAAAAAAYGBgYAAAAAAAAAAAAAAwYGBgwMDAwGBgYDAAAAAAwEBgYGBgYGBgYEDAAAAAAAAAYXjw8XhgAAAAAAAAAAAAAABgYGP7+GBgYAAAAAAAAAAAAAAAAAAAYGBgwAAAAAAAAAAAAPDwAAAAAAAAAAAAAAAAAAAAAABgYAAAAAAAAAAYGDAwIGBAwIGBAAAAAAAA8bmZ+fmZmZjwAAAAAAAAAeBgYGBgYGBh+AAAAAAAAADxOBg4MGDBgfgAAAAAAAAA8RgY8DgYGRnwAAAAAAAAADBw8bEx+DAwMAAAAAAAAAHxgYHxOBgZOPAAAAAAAAAA8cmB8ZmZmZjwAAAAAAAAAfgYMDBwYGDAwAAAAAAAAADxmZjxmZmZmPAAAAAAAAAA8bmZmbj4GTDgAAAAAAAAAAAAYGAAAABgYAAAAAAAAAAAAGBgAAAAYGBgwAAAAAAAAAAIeeOB4HgIAAAAAAAAAAAAA/v4A/v4AAAAAAAAAAAAAwHAeBh54wAAAAAAAAAA8RgYMGBgAGBgAAAAAAAAAPGJe0vKy8tJeYj4AAAAAABg8PDxkfmZGwwAAAAAAAAB8ZmZmfGZmZn4AAAAAAAAAHDJgYGBgYDIcAAAAAAAAAHxuZmZmZmZufAAAAAAAAAB+YGBgfmBgYH4AAAAAAAAAfmBgYH5gYGBgAAAAAAAAADxyYGBuZmZ2PgAAAAAAAABmZmZmfmZmZmYAAAAAAAAAfhgYGBgYGBh+AAAAAAAAAD4ODg4ODgxMfAAAAAAAAABmbnx4eGxsZmcAAAAAAAAAYGBgYGBgYGB+AAAAAAAAAObm/v7a2sLCwgAAAAAAAABmZnZ2fm5ubmYAAAAAAAAAPGZmZuZmZmY8AAAAAAAAAHxmZmZmfGBgYAAAAAAAAAA8ZmZm5mZmZjwOBAAAAAAAfG5mZm58bGZnAAAAAAAAADxmYHA8DgZGPAAAAAAAAAD+GBgYGBgYGBgAAAAAAAAAZmZmZmZmZmY8AAAAAAAAAMZmZmZsPDw8OAAAAAAAAADDw9vb/n5+ZmYAAAAAAAAA5mY8PBg8PGbmAAAAAAAAAMdmbjw4GBgYGAAAAAAAAAB+Bg4cGDhwYH4AAAAAABwQEBAQEBAQEBAQHAAAAAAAAEBgIDAQGAgMDAYGAAAAOBgYGBgYGBgYGBg4AAAAAAAAGDxuRgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAADAYAAAAAAAAAAAAAAAAAAAAAAA8RgZ+ZmZ+AAAAAABgYGBgfGZmZmZmfAAAAAAAAAAAABwyYGBgMjwAAAAAAAYGBgY+bmbmZm4+AAAAAAAAAAAAPGZmfmBiPAAAAAAADhgYGH4YGBgYGBgAAAAAAAAAAAA+bmZmZm4+Bk48AABgYGBgfGZmZmZmZgAAAAAAGBgAAHgYGBgYGH4AAAAAABgYAAA4GBgYGBgYGBh4AABgYGBgZmx4eGxmZgAAAAAA8DAwMDAwMDAwGB4AAAAAAAAAAAD+2tra2traAAAAAAAAAAAAfGZmZmZmZgAAAAAAAAAAADxmZmZmZjwAAAAAAAAAAAB8ZmZmZmZ8YGBgAAAAAAAAPm5m5mZuPgYGBgAAAAAAAD44MDAwMDAAAAAAAAAAAAA8ZHA8DkY8AAAAAAAAADAwfjAwMDAYHgAAAAAAAAAAAGZmZmZmbj4AAAAAAAAAAABmZmYsPDw4AAAAAAAAAAAAw8PaWn5+ZgAAAAAAAAAAAGY8PBg8fmYAAAAAAAAAAADmZmY8PDwYGDhwAAAAAAAAfg4cGDBwfgAAAAAADhgYGBgYcBgYGBgOAAAAABgYGBgYGBgYGBgYGBgAAABwGBgYGBgOGBgYGHAAAAAAAAAAAAAAcA4AAAAAAAA='); return b; })();
+function swPoly(buf, W, H, pts, col) {
+  let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W - 1, Math.ceil(x1)); y1 = Math.min(H - 1, Math.ceil(y1));
+  const n = pts.length;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const px = x + 0.5, py = y + 0.5; let pos = 0, neg = 0;
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], c = (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]); if (c > 0) pos = 1; else if (c < 0) neg = 1; }
+    if (!(pos && neg)) buf[y * W + x] = col;
+  }
+}
+function swRect(buf, W, H, x, y, w, h, col) {
+  x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  for (let j = Math.max(0, y); j < Math.min(H, y + h); j++) for (let i = Math.max(0, x); i < Math.min(W, x + w); i++) buf[j * W + i] = col;
+}
+function swText(buf, W, H, str, x, y, sx, sy, col, shadow) {
+  for (let k = 0; k < str.length; k++) {
+    const c = str.charCodeAt(k) - 32; if (c <= 0 || c >= 95) continue;
+    for (const [dx, dy, cc] of shadow ? [[1, 1, shadow], [0, 0, col]] : [[0, 0, col]])
+      for (let r = 0; r < 16; r++) { const bits = COPS_FONT[c * 16 + r]; if (!bits) continue;
+        for (let b = 0; b < 8; b++) if (bits & (0x80 >> b)) swRect(buf, W, H, x + (k * 8 + b) * sx + dx, y + r * sy + dy, Math.max(1, sx), Math.max(1, sy), cc); }
+  }
+}
+/* ---- arte con antialias sin canvas: máscaras de cobertura (por distancia con signo) y mezcla "over" ---- */
+function swBlend(buf, i, r, g, b, a) {
+  if (a <= 0.004) return;
+  const d = buf[i], da = (d >>> 24) / 255;
+  if (a >= 0.996 || da === 0) { buf[i] = ((Math.round(Math.min(1, a) * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0; return; }
+  const k = da * (1 - a), oa = a + k;
+  buf[i] = ((Math.round(oa * 255) << 24) | (Math.round((b * a + ((d >> 16) & 255) * k) / oa) << 16) |
+    (Math.round((g * a + ((d >> 8) & 255) * k) / oa) << 8) | Math.round((r * a + (d & 255) * k) / oa)) >>> 0;
+}
+function sdPoly(pts) {
+  let ar = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+  const s = ar > 0 ? 1 : -1;
+  const E = pts.map((a, i) => { const b = pts[(i + 1) % pts.length]; let nx = (b[1] - a[1]) * s, ny = -(b[0] - a[0]) * s; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; return [nx, ny, -(nx * a[0] + ny * a[1])]; });
+  const f = (x, y) => { let m = -1e9; for (const e of E) { const v = e[0] * x + e[1] * y + e[2]; if (v > m) m = v; } return m; };
+  f.box = [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
+  return f;
+}
+function sdRound(cx, cy, hw, hh, r) {
+  const f = (x, y) => { const qx = Math.abs(x - cx) - hw + r, qy = Math.abs(y - cy) - hh + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
+  f.box = [cx - hw, cy - hh, cx + hw, cy + hh]; return f;
+}
+function sdCircle(cx, cy, r) { const f = (x, y) => Math.hypot(x - cx, y - cy) - r; f.box = [cx - r, cy - r, cx + r, cy + r]; return f; }
+function swMask(sd, grow, box) {
+  grow = grow || 0; box = box || sd.box;
+  const x0 = Math.floor(box[0] - grow - 2), y0 = Math.floor(box[1] - grow - 2), x1 = Math.ceil(box[2] + grow + 2), y1 = Math.ceil(box[3] + grow + 2);
+  const w = x1 - x0, h = y1 - y0, a = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = 0.5 - (sd(x0 + x + 0.5, y0 + y + 0.5) - grow); a[y * w + x] = v <= 0 ? 0 : v >= 1 ? 1 : v; }
+  return { x0, y0, w, h, a };
+}
+function swBlur(m, r) {
+  const w = m.w + r * 2, h = m.h + r * 2; let a = new Float32Array(w * h);
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) a[(y + r) * w + x + r] = m.a[y * m.w + x];
+  for (let pass = 0; pass < 2; pass++) {
+    const b = new Float32Array(w * h), n = r * 2 + 1;
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x < w + r; x++) { if (x + r < w) s += a[y * w + x + r]; if (x - r - 1 >= 0) s -= a[y * w + x - r - 1]; if (x >= 0 && x < w) b[y * w + x] = s / n; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y < h + r; y++) { if (y + r < h) s += b[(y + r) * w + x]; if (y - r - 1 >= 0) s -= b[(y - r - 1) * w + x]; if (y >= 0 && y < h) a[y * w + x] = s / n; } }
+  }
+  return { x0: m.x0 - r, y0: m.y0 - r, w, h, a };
+}
+function swPaint(buf, W, H, m, c, alpha, ox, oy) {
+  ox = ox || 0; oy = oy || 0; alpha = alpha === undefined ? 1 : alpha;
+  for (let y = 0; y < m.h; y++) { const yy = m.y0 + y + oy; if (yy < 0 || yy >= H) continue;
+    for (let x = 0; x < m.w; x++) { const v = m.a[y * m.w + x]; if (!v) continue; const xx = m.x0 + x + ox; if (xx < 0 || xx >= W) continue;
+      swBlend(buf, yy * W + xx, c[0], c[1], c[2], v * alpha); } }
+}
+/* texto con antialias: la fuente 8×16 muestreada 4×4 a la escala pedida */
+function swLabel(str, sx, sy) {
+  const w = Math.ceil(str.length * 8 * sx), h = Math.ceil(16 * sy), a = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const fx = Math.floor((x + (i + 0.5) / 4) / sx), fy = Math.floor((y + (j + 0.5) / 4) / sy), k = fx >> 3, c = str.charCodeAt(k) - 32;
+      if (c > 0 && c < 95 && fy < 16 && (COPS_FONT[c * 16 + fy] & (0x80 >> (fx & 7)))) n++; }
+    a[y * w + x] = n / 16; }
+  return { x0: 0, y0: 0, w, h, a };
+}
+function swLabelAt(buf, W, H, str, cx, y, sx, sy, c, shadow) {
+  const m = swLabel(str, sx, sy), ox = Math.round(cx - m.w / 2);
+  if (shadow) swPaint(buf, W, H, m, shadow, 0.9, ox + 1, y + 1);
+  swPaint(buf, W, H, m, c, 1, ox, y);
+}
 const COPS_SETS = {
   cops:     { prg: [['cops', 'cops_prg.dat']], sys: [['cops', 'cops_sys.dat']] },
   copsuk:   { prg: [['copsuk', 'cops1b_uk.bin']], sys: [['cops', 'cops_sys.dat']] },
+  sviper:   { prg: [['sviper', 'sviper_prg.dat']], sys: [['sviper', 'cops_sys.dat'], ['cops', 'cops_sys.dat']] },
   revlatns: { prg: [['revlatns', 'revelations_prog.u31']], sys: [['revlatns', 'revelations_sys.u17']], nv: [['revlatns', 'default_nvram']] },
   visnqust: { prg: [['visnqust', 'visionquest.u33']], sys: [['visnqust', 'visionquest.u14']], nv: [['visnqust', 'default_nvram']] }
 };
@@ -1151,31 +1244,169 @@ async function drvCops(lib, set, env) {
     get curFrame() { return L.currFrame; }, squelchSearch: true,
     get log() { return (L.commandLog || []).slice(-6).map(c => c[0].toString(16) + '@' + c[1]); }
   };
-  const W = 360, H = 270;
-  let cv = null, cx = null, field = 0, lastKey = '', fc = 0;
-  if (typeof document !== 'undefined') { cv = document.createElement('canvas'); cv.width = W; cv.height = H; cx = cv.getContext('2d', { willReadFrequently: true }); }
+  const W = 720, H = 540;   /* overlay al doble que antes: el arte del panel y la mira salen nítidos */
+  let field = 0, fc = 0;
+  const GX = [0.0739, 0.01025], GY = [0.08, 0.00843];   /* pantalla = g·k − c: el programa pone el agujero de bala con el texto del LDP en ese punto */
   const gunFromXY = (gun, x, y) => {
     const g = M.inputs.gun[gun]; if (!g || g.reloading) return;
     const inside = x >= 0 && y >= 0 && x < W && y < H * 0.9;
-    g.offscreen = !inside; if (inside) { g.x = Math.max(0, Math.min(127, Math.round(x / W * 127))); g.y = Math.max(0, Math.min(127, Math.round(y / (H * 0.9) * 127))); }
+    g.offscreen = !inside; if (inside) { g.x = Math.max(0, Math.min(127, Math.round((x / W + GX[0]) / GX[1]))); g.y = Math.max(0, Math.min(127, Math.round((y / (H * 0.9) + GY[0]) / GY[1]))); }
   };
-  let steerV = 0, pad2 = { x: W / 2, y: H / 2 };
+  let steerV = 0, pad2 = { x: W / 2, y: H / 2 }, mouseSteer = false, padSteer = false;
+  const viper = set === 'sviper';   /* Street Viper: volante + pedal, sin pistolas en pantalla */
+  /* ARTWORK del gabinete sin canvas (igual en la DLL y en la web): panel metálico con el display de 16 dígitos
+     de 14 segmentos tras un cristal rojo, lámparas del panel (chalecos, balas, STOP, DAMAGE, pistola activa),
+     barra de luces de patrulla, chevrons OFFROAD y miras de las pistolas con antialias */
+  const VH = Math.round(H * 0.9), PY = VH, PH = H - VH, quiz = M.cfg.io1 === 'quiz';
+  const DX0 = 148, DX1 = 572, DW = 26, DIG_X = 152, DIG_Y = PY + 13;
+  let base = null, state = null, stKey = '', p1seen = false, p2seen = false; const shot = [0, 0];
+  const lampArt = [], segM = [], segG = [], chev = [], bar = {}, cross = [];
+  /* parches ya compuestos (la DLL puede correr QuickJS sin JIT): cada cifra según sus 14 bits y la barra de luces */
+  const CELL_Y0 = DIG_Y - 7, CELL_H = 44, cellCache = new Map(), barCache = [], BAR_H = 34;
+  const cellPatch = v => { let c = cellCache.get(v); if (c) return c;
+    const t = new Uint32Array(W * H), x0 = DIG_X;   /* se arma en la celda 0 y se recorta */
+    for (let y = CELL_Y0; y < CELL_Y0 + CELL_H; y++) for (let x = x0; x < x0 + DW; x++) t[y * W + x] = base[y * W + x];
+    for (let b = 0; b < 14; b++) if ((v >> b) & 1) swPaint(t, W, H, segG[b], [255, 70, 25], 0.55, x0 + 5, DIG_Y);
+    for (let b = 0; b < 14; b++) if ((v >> b) & 1) swPaint(t, W, H, segM[b], [255, 150, 70], 1, x0 + 5, DIG_Y);
+    c = new Uint32Array(DW * CELL_H); for (let y = 0; y < CELL_H; y++) for (let x = 0; x < DW; x++) c[y * DW + x] = t[(CELL_Y0 + y) * W + x0 + x];
+    if (cellCache.size > 600) cellCache.clear(); cellCache.set(v, c); return c; };
+  /* elemento encendido = lista de píxeles ya mezclados sobre la base (se pinta una vez en una copia de trabajo) */
+  let scratch = null;
+  const patchOf = (masks, paint) => {
+    if (!scratch) scratch = base.slice();
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (const m of masks) { x0 = Math.min(x0, m.x0); y0 = Math.min(y0, m.y0); x1 = Math.max(x1, m.x0 + m.w); y1 = Math.max(y1, m.y0 + m.h); }
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
+    paint(scratch); const idx = [], col = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (scratch[i] !== base[i]) { idx.push(i); col.push(scratch[i]); scratch[i] = base[i]; } }
+    return { idx: Int32Array.from(idx), col: Uint32Array.from(col) };
+  };
+  const putPatch = (o, P) => { const I = P.idx, C = P.col; for (let k = 0; k < I.length; k++) o[I[k]] = C[k]; };
+  const LBL = [208, 212, 218], SHD = [0, 0, 0];
+  const lampPart = (sd, on, off, glow) => { const m = swMask(sd); return { m, g: glow === false ? null : swBlur(swMask(sd, 1.5), 4), on, off }; };
+  const addLamp = (names, parts, label, lx, ink) => lampArt.push({ names: [].concat(names), parts, label, lx, ink });
+  const shield = (x, y) => sdPoly([[x, y + 3], [x + 10, y], [x + 20, y + 3], [x + 20, y + 13], [x + 10, y + 26], [x, y + 13]]);
+  const octa = (cx, cy, r) => sdPoly([0, 1, 2, 3, 4, 5, 6, 7].map(k => [cx + r * Math.cos((k + 0.5) * Math.PI / 4), cy + r * Math.sin((k + 0.5) * Math.PI / 4)]));
+  const tri = cx => sdPoly([[cx, PY + 19], [cx + 14, PY + 45], [cx - 14, PY + 45]]);
+  const buildArt = () => {
+    const o = base = new Uint32Array(W * H);
+    /* panel: metal pavonado con canto cromado */
+    for (let y = PY; y < H; y++) { const t = (y - PY) / PH, c = [48 - 30 * t, 53 - 33 * t, 59 - 36 * t].map(Math.round);
+      for (let x = 0; x < W; x++) { const n = ((x * 7 + y * 13) % 5) - 2; o[y * W + x] = rgba(c[0] + n, c[1] + n, c[2] + n); } }
+    for (let x = 0; x < W; x++) { o[PY * W + x] = rgba(160, 168, 178); o[(PY + 1) * W + x] = rgba(92, 99, 108); o[(PY + 2) * W + x] = rgba(8, 9, 10); }
+    /* bisel y cristal del display */
+    const cyD = (PY + 5 + H - 5) / 2, hwD = (DX1 - DX0) / 2, hhD = (H - 10 - PY) / 2, cxD = (DX0 + DX1) / 2;
+    swPaint(o, W, H, swMask(sdRound(cxD, cyD + 1, hwD + 1, hhD + 1, 6)), [120, 128, 138]);
+    swPaint(o, W, H, swMask(sdRound(cxD, cyD, hwD, hhD, 6)), [6, 7, 9]);
+    swPaint(o, W, H, swMask(sdRound(cxD, cyD, hwD - 3, hhD - 3, 4)), [24, 5, 4]);
+    for (let y = Math.round(cyD - hhD + 3); y < cyD; y++) for (let x = DX0 + 4; x < DX1 - 4; x++) swBlend(o, y * W + x, 255, 230, 220, 0.05 * (1 - (y - (cyD - hhD)) / hhD));
+    /* tornillos del bisel */
+    [[DX0 - 6, PY + 10], [DX1 + 6, PY + 10], [DX0 - 6, H - 10], [DX1 + 6, H - 10]].forEach(([x, y]) => {
+      swPaint(o, W, H, swMask(sdCircle(x, y, 2.6)), [150, 156, 164]); swPaint(o, W, H, swMask(sdRound(x, y, 1.8, 0.4, 0.2)), [40, 42, 46]); });
+    /* segmentos (una sola cifra; todas comparten la geometría con desplazamiento entero) */
+    const polys = segPolys(0, 0, 16, 28);
+    for (let b = 0; b < 14; b++) { const sd = sdPoly(polys[b]); segM.push(swMask(sd)); segG.push(swBlur(swMask(sd, 1), 3)); }
+    for (let i = 0; i < 16; i++) for (let b = 0; b < 14; b++) swPaint(o, W, H, segM[b], [62, 17, 11], 1, DIG_X + DW * i + 5, DIG_Y);
+    /* lámparas del panel según el juego */
+    if (quiz) {
+      [['A', 30, [255, 60, 50]], ['B', 74, [255, 210, 40]], ['C', 118, [60, 220, 90]]].forEach(([n, x, c]) =>
+        addLamp(n, [lampPart(sdCircle(x, PY + 31, 13), c, c.map(v => v * 0.22 | 0))], null, x, n));
+      [['collect', 'COLLECT', 600], ['continue', 'CONTINUE', 648], ['win', 'WIN', 696]].forEach(([n, l, x]) =>
+        addLamp(n, [lampPart(sdCircle(x, PY + 34, 10), [255, 190, 60], [66, 48, 18])], l, x));
+    } else if (viper) {
+      addLamp('damage', [lampPart(tri(40), [255, 205, 40], [72, 58, 14])], 'DAMAGE', 40, '!');
+      addLamp('stop', [lampPart(octa(112, PY + 33, 13), [255, 45, 35], [74, 16, 14])], 'STOP', 112);
+      for (let k = 0; k < 6; k++) { const hh = 3 + k * 2.6, x = 594 + k * 18;
+        addLamp('bullet ' + (k + 1), [lampPart(sdRound(x, PY + 47 - hh, 6, hh, 1.5), k < 4 ? [80, 255, 90] : [255, 70, 40], k < 4 ? [22, 52, 24] : [60, 20, 14])], null); }
+      lampArt.push({ names: [], parts: [], label: 'TACH', lx: 639 });
+    } else {
+      addLamp('gun active left', [lampPart(sdCircle(13, PY + 33, 5.5), [255, 70, 50], [56, 20, 16])], '1P', 13);
+      for (let k = 0; k < 3; k++) addLamp('vest ' + (k + 1), [lampPart(shield(30 + k * 26, PY + 19), [70, 165, 255], [26, 36, 52])], null);
+      lampArt.push({ names: [], parts: [], label: 'VEST', lx: 69 });
+      addLamp('stop', [lampPart(octa(126, PY + 33, 13), [255, 45, 35], [74, 16, 14])], 'STOP', 126);
+      addLamp('damage', [lampPart(tri(592), [255, 205, 40], [72, 58, 14])], 'DAMAGE', 592, '!');
+      for (let k = 0; k < 6; k++) { const x = 618 + k * 14;
+        addLamp('bullet ' + (k + 1), [lampPart(sdRound(x + 4, PY + 35, 4, 9, 1), [232, 184, 64], [48, 42, 30], false),
+          lampPart(sdPoly([[x, PY + 26], [x + 8, PY + 26], [x + 7, PY + 21], [x + 4, PY + 17], [x + 1, PY + 21]]), [214, 118, 66], [44, 32, 26], false)], null); }
+      lampArt.push({ names: [], parts: [], label: 'BULLETS', lx: 657 });
+      addLamp('gun active right', [lampPart(sdCircle(708, PY + 33, 5.5), [60, 180, 255], [16, 34, 56])], '2P', 708);
+    }
+    for (const L of lampArt) { for (const p of L.parts) swPaint(o, W, H, p.m, p.off);
+      if (L.label) swLabelAt(o, W, H, L.label, L.lx, PY + 5, 0.75, 0.5, LBL, SHD);
+      if (L.ink) swLabelAt(o, W, H, L.ink, L.lx, PY + (L.ink === '!' ? 30 : 27), 1, L.ink === '!' ? 0.75 : 0.5, [20, 20, 20]); }
+    /* chevrons OFFROAD a los lados del monitor */
+    for (let k = 0; k < 4; k++) { const xl = 8 + k * 24, xr = W - 8 - k * 24, cy = VH * 0.45, hh = 44;
+      chev.push(['offroad L' + (k + 1), [swMask(sdPoly([[xl, cy], [xl + 18, cy - hh], [xl + 30, cy - hh], [xl + 12, cy]])), swMask(sdPoly([[xl, cy], [xl + 12, cy], [xl + 30, cy + hh], [xl + 18, cy + hh]]))]]);
+      chev.push(['offroad R' + (k + 1), [swMask(sdPoly([[xr, cy], [xr - 12, cy], [xr - 30, cy - hh], [xr - 18, cy - hh]])), swMask(sdPoly([[xr, cy], [xr - 18, cy + hh], [xr - 30, cy + hh], [xr - 12, cy]]))]]); }
+    /* barra de luces de patrulla arriba (rojo a la izquierda, azul a la derecha) */
+    for (const [k, cx] of [['red', W * 0.27], ['blue', W * 0.73]]) { const sd = sdRound(cx, 9, W * 0.2, 6, 6);
+      bar[k] = { m: swMask(sd), g: swBlur(swMask(sd, 4), 10), hi: swMask(sdRound(cx, 6, W * 0.18, 1.3, 1.3)) }; }
+    for (const Lm of lampArt) if (Lm.parts.length) Lm.patch = patchOf(Lm.parts.map(p => p.g || p.m), t => {
+      for (const p of Lm.parts) { if (p.g) swPaint(t, W, H, p.g, p.on, 0.6); swPaint(t, W, H, p.m, p.on); }
+      if (Lm.ink) swLabelAt(t, W, H, Lm.ink, Lm.lx, PY + (Lm.ink === '!' ? 30 : 27), 1, Lm.ink === '!' ? 0.75 : 0.5, [20, 20, 20]); });
+    for (const c of chev) { c.push(patchOf(c[1], t => c[1].forEach(m => swPaint(t, W, H, m, [255, 200, 40]))));
+      c.push(viper ? patchOf(c[1], t => c[1].forEach(m => swPaint(t, W, H, m, [70, 50, 20], 0.6))) : null); }
+    /* mira: aro con cortes, cuatro marcas y punto central, con contorno oscuro */
+    const sdX = (x, y) => { const ring = Math.max(Math.abs(Math.hypot(x, y) - 11) - 1.1, 3 - Math.abs(x), 3 - Math.abs(y));
+      const tv = sdRound(0, 0, 1, 17, 0.5)(x, y), th = sdRound(0, 0, 17, 1, 0.5)(x, y), hole = 6.5 - Math.hypot(x, y);
+      return Math.min(ring, Math.max(Math.min(tv, th), hole), Math.hypot(x, y) - 1.7); };
+    sdX.box = [-18, -18, 18, 18];
+    cross.push(swMask(sdX, 1.6), swMask(sdX), swMask((x, y) => Math.abs(Math.hypot(x, y) - 15) - 1.2, 0, [-17, -17, 17, 17]));
+  };
+  const artDraw = buf => {
+    if (!base) buildArt();
+    const osd = L.osdText(), lamps = M.activeLamps();
+    const key = JSON.stringify(osd) + M.digits.join(',') + lamps.join(',');
+    if (key !== stKey || !state) {
+      stKey = key; const o = state = state || new Uint32Array(W * H); o.set(base);
+      const lit = n => lamps.includes(n);
+      if (!quiz) for (const [n, , pOn, pDim] of chev) { if (lit(n)) putPatch(o, pOn); else if (pDim) putPatch(o, pDim); }
+      const bk = (lit('flash red') ? 1 : 0) | (lit('flash blue') ? 2 : 0);
+      if (bk) { if (!barCache[bk]) { const t = new Uint32Array(W * BAR_H);
+          for (const k of ['red', 'blue']) if (lit('flash ' + k)) { const b = bar[k], c = k === 'red' ? [255, 40, 28] : [40, 110, 255];
+            swPaint(t, W, BAR_H, b.g, c, 0.7); swPaint(t, W, BAR_H, b.m, c); swPaint(t, W, BAR_H, b.hi, [255, 255, 255], 0.55); }
+          barCache[bk] = t; }
+        o.set(barCache[bk], 0); }
+      for (const Lm of lampArt) if (Lm.patch && Lm.names.some(lit)) putPatch(o, Lm.patch);
+      for (let i = 0; i < 16; i++) { const d = (M.digits[i] | 0) & 0x3FFF; if (!d) continue; const c = cellPatch(d), ox = DIG_X + DW * i;
+        for (let y = 0; y < CELL_H; y++) o.set(c.subarray(y * DW, y * DW + DW), (CELL_Y0 + y) * W + ox); }
+      if (viper && lit('damage')) swLabelAt(o, W, H, 'AUTO DAMAGE', W - 110, PY - 22, 1.25, 0.9, [255, 60, 40], SHD);
+      if (osd && osd.text.length) {
+        if (osd.blueScreen) swRect(o, W, H, 0, 0, W, VH, rgba(0, 0, 160));
+        ldp1450Draw(o, W, H, VH, osd.x, osd.y, osd.mode, osd.threeLine ? [osd.text.slice(0, 10), osd.text.slice(10, 20), osd.text.slice(20, 30)] : [osd.text]);
+      }
+    }
+    buf.set(state);
+    /* miras de las pistolas (cada cuadro, encima de todo) */
+    if (M.cfg.guns && !viper) M.inputs.gun.forEach((g, i) => {
+      if (g.offscreen || !(i ? p2seen : p1seen)) return;
+      const x = Math.round((g.x * GX[1] - GX[0]) * W), y = Math.round((g.y * GY[1] - GY[0]) * VH), c = i ? [70, 195, 255] : [255, 64, 48];
+      swPaint(buf, W, H, cross[0], [0, 0, 0], 0.7, x, y); swPaint(buf, W, H, cross[1], c, 1, x, y);
+      if (shot[i]) { swPaint(buf, W, H, cross[2], [255, 255, 255], shot[i] / 6, x, y); }
+    });
+  };
   const G = {
-    name: set, fps: 29.97, ldp, res, ow: W, oh: H, analog: true, players: M.cfg.guns ? 2 : 1,
+    name: set, fps: 29.97, ldp, res, ow: W, oh: H, analog: true, players: M.cfg.guns && !viper ? 2 : 1,
     get videoBlank() { return !L.videoEnabled; },
     runField() {
-      if (steerV) M.inputs.steer = Math.max(0, Math.min(255, M.inputs.steer + steerV * 8)); else M.inputs.steer += (0x80 - M.inputs.steer) * 0.3 | 0;
+      if (steerV) M.inputs.steer = Math.max(viper ? 0x10 : 0, Math.min(viper ? 0xF0 : 255, M.inputs.steer + steerV * 8)); else if (!mouseSteer) M.inputs.steer += (0x80 - M.inputs.steer) * 0.3 | 0;
+      if (shot[0]) shot[0]--; if (shot[1]) shot[1]--;
       if (++field & 1) M.runFrame(29.97);
       if (M.snWrites.length) { for (const w of M.snWrites) sn.write(w[1]); M.snWrites = []; }
       if (++fc % 600 === 0) { try { let s = ''; for (const b of M.ram) s += String.fromCharCode(b); localStorage.setItem('ddn.nv.' + set, btoa(s)); } catch (e) {} }
     },
-    analog(x, y) { if (M.cfg.guns) gunFromXY(0, x, y); },
+    analog(x, y) { if (viper) { mouseSteer = true; M.inputs.steer = Math.max(0x10, Math.min(0xF0, Math.round(0x10 + x / W * 0xE0))); return; } if (M.cfg.guns) { p1seen = true; gunFromXY(0, x, y); } },
     input(sw, d) {
+      if (viper) switch (sw) {
+        case SW.BUTTON1: case SW.UP: case SW.BUTTON3: M.setSwitch('GAS', d); return;
+        case SW.BUTTON2: case SW.DOWN: return;
+        case SW.LEFT: case SW.RIGHT: mouseSteer = false; break;
+      }
       switch (sw) {
         case SW.COIN1: M.setSwitch('COIN1', d); break; case SW.COIN2: M.setSwitch('COIN2', d); break;
         case SW.SERVICE: M.setSwitch('SERVICE', d); break; case SW.TEST: M.setSwitch('PROGRAM', d); break;
         case SW.START1: M.setSwitch(M.cfg.io1 === 'quiz' ? 'CONTINUE' : 'START', d); break;
-        case SW.BUTTON1: if (M.cfg.guns) { M.pull(0, d); if (!d) M.inputs.gun[0].reloading = false; } else M.setSwitch('A', d); break;
+        case SW.BUTTON1: if (M.cfg.guns) { M.pull(0, d); if (d && !M.inputs.gun[0].offscreen) shot[0] = 6; if (!d) M.inputs.gun[0].reloading = false; } else M.setSwitch('A', d); break;
         case SW.BUTTON2: if (M.cfg.guns) { M.inputs.gun[0].reloading = d; M.reload(0, d); } else M.setSwitch('B', d); break;
         case SW.BUTTON3: M.setSwitch(M.cfg.io1 === 'quiz' ? 'COLLECT' : 'C', d); break;
         case SW.SKILL1: if (M.cfg.io1 === 'quiz') M.setSwitch('C', d); break;
@@ -1186,43 +1417,19 @@ async function drvCops(lib, set, env) {
     },
     /* mando del jugador 2 = segunda pistola */
     gamepad(seat, gp, prev) {
-      if (seat !== 1 || !M.cfg.guns) return;
+      if (viper && seat === 0) {   /* mando: stick = volante, A/RT = pedal */
+        const bt = n => !!(gp.buttons[n] && gp.buttons[n].pressed), ax = gp.axes[0] || 0;
+        if (Math.abs(ax) > 0.12) { mouseSteer = padSteer = true; M.inputs.steer = Math.round(0x80 + ax * 0x70); } else if (padSteer) { padSteer = false; M.inputs.steer = 0x80; }
+        M.setSwitch('GAS', bt(0) || bt(7)); return;
+      }
+      if (seat !== 1 || !M.cfg.guns || viper) return;
       const bt = n => !!(gp.buttons[n] && gp.buttons[n].pressed);
       let ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.abs(ax) < 0.15) ax = 0; if (Math.abs(ay) < 0.15) ay = 0;
-      pad2.x = Math.max(0, Math.min(W - 1, pad2.x + ax * 6)); pad2.y = Math.max(0, Math.min(H * 0.9 - 1, pad2.y + ay * 5)); gunFromXY(1, pad2.x, pad2.y);
-      if (bt(0) !== !!(prev && prev[0])) { M.pull(1, bt(0)); if (!bt(0)) M.inputs.gun[1].reloading = false; }
+      if (ax || ay || bt(0)) p2seen = true; pad2.x = Math.max(0, Math.min(W - 1, pad2.x + ax * 12)); pad2.y = Math.max(0, Math.min(H * 0.9 - 1, pad2.y + ay * 10)); gunFromXY(1, pad2.x, pad2.y);
+      if (bt(0) !== !!(prev && prev[0])) { M.pull(1, bt(0)); if (bt(0) && !M.inputs.gun[1].offscreen) shot[1] = 6; if (!bt(0)) M.inputs.gun[1].reloading = false; }
       if (bt(1) !== !!(prev && prev[1])) { M.inputs.gun[1].reloading = bt(1); M.reload(1, bt(1)); }
     },
-    draw(buf) {
-      if (!cx) { buf.fill(0); return; }
-      const osd = L.osdText(), lamps = M.activeLamps();
-      const key = JSON.stringify(osd) + M.digits.join(',') + lamps.join(',') + M.inputs.gun.map(g => g.x + '.' + g.y).join();
-      if (key !== lastKey) {
-        lastKey = key; cx.clearRect(0, 0, W, H);
-        if (osd && osd.text.length) {
-          if (osd.blueScreen) { cx.fillStyle = '#0000a0'; cx.fillRect(0, 0, W, H * 0.9); }
-          const sc = W / 720, cw = osd.charW * sc, ch = osd.charH * sc, x0 = (W / 128) * osd.x, y0 = (H * 0.9 / 64) * osd.y;
-          cx.font = Math.max(6, Math.round(ch * 0.95)) + 'px monospace'; cx.textBaseline = 'top';
-          const lines = osd.threeLine ? [osd.text.slice(0, 10), osd.text.slice(10, 20), osd.text.slice(20, 30)] : [osd.text];
-          lines.forEach((ln, r) => { for (let i = 0; i < ln.length; i++) { const x = x0 + cw * i, y = y0 + ch * r;
-            if (osd.style === 3) { cx.fillStyle = 'rgba(128,128,128,0.8)'; cx.fillRect(x, y, cw, ch); }
-            if (osd.style === 1) { cx.fillStyle = '#000'; cx.fillText(ln[i], x + 1, y + 1); }
-            cx.fillStyle = '#fff'; cx.fillText(ln[i], x, y); } });
-        }
-        /* panel: 16 dígitos de 14 segmentos + lámparas */
-        const ph = H * 0.1, py = H - ph; cx.fillStyle = 'rgba(0,0,0,0.85)'; cx.fillRect(0, py, W, ph);
-        const dw = W / 20;
-        for (let i = 0; i < 16; i++) { const polys = segPolys(W * 0.09 + dw * i + dw * 0.12, py + ph * 0.15, dw * 0.6, ph * 0.7);
-          for (let bit = 0; bit < 14; bit++) { const p = polys[bit]; cx.beginPath(); cx.moveTo(p[0][0], p[0][1]); for (let k = 1; k < p.length; k++) cx.lineTo(p[k][0], p[k][1]); cx.closePath();
-            cx.fillStyle = ((M.digits[i] >> bit) & 1) ? '#ff8a3c' : '#2a1710'; cx.fill(); } }
-        if (lamps.includes('flash red')) { cx.fillStyle = 'rgba(255,0,0,0.85)'; cx.fillRect(0, 0, W / 2, 3); }
-        if (lamps.includes('flash blue')) { cx.fillStyle = 'rgba(0,90,255,0.85)'; cx.fillRect(W / 2, 0, W / 2, 3); }
-        if (M.cfg.guns) M.inputs.gun.forEach((g, i) => { const x = g.x / 127 * W, y = g.y / 127 * H * 0.9; cx.strokeStyle = i ? '#3cf' : '#f43'; cx.lineWidth = 1.5;
-          cx.beginPath(); cx.arc(x, y, 6, 0, 7); cx.moveTo(x - 9, y); cx.lineTo(x + 9, y); cx.moveTo(x, y - 9); cx.lineTo(x, y + 9); cx.stroke(); });
-        G._img = new Uint32Array(cx.getImageData(0, 0, W, H).data.buffer.slice(0));
-      }
-      if (G._img) buf.set(G._img);
-    },
+    draw(buf) { artDraw(buf); }, _M: M,
     sample() { return sn.sample() * 0.6; },
     status() { return 'PC ' + M.cpu.pc.toString(16).padStart(4, '0') + ' · LDP-1450 modo ' + L.mode + ' cuadro ' + L.currFrame; }
   };

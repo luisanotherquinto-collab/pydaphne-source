@@ -251,7 +251,12 @@ function make8086(bus) {
   return c;
 }
 function X86CPU(bus) {
+  /* 8088 (bus de 8 bits): cada byte de código o de datos cuesta 4 ciclos; ese es el mínimo de cada instrucción.  Sin esto la
+     CPU corría de 2 a 3 veces más rápido y borraba la orden de sonido antes de que las 6502 la leyeran */
+  let nb = 0; const i8088 = !!bus.is8088;
+  if (i8088) { const r = bus.r8, w = bus.w8; bus = Object.assign({}, bus, { r8: x => { nb++; return r(x); }, w8: (x, v) => { nb++; w(x, v); } }); }
   const c = make8086(bus);
+  if (i8088) { const st = c.step; c.step = () => { nb = 0; const n = st(); return Math.max(n, nb * 4) + 2; }; }
   const a = { c, total: 0, done: 0, reset() { c.reset(); }, nmi() { c.nmi(); }, cycles() { return a.total + a.done; }, get pc() { return c.linPC(); },
     run(n) { a.done = 0; while (a.done < n) a.done += c.step(); a.total += a.done; const d = a.done; a.done = 0; return d; } };
   return a;

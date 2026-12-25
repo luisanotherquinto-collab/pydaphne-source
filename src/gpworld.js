@@ -16,13 +16,30 @@ async function drvGPWorld(lib, set, env) {
   let outLatch = 0xFF, inLatch = 0, nmie = false, lss = 0x10, rss = 0x01, steer = 0, steerT = 0, cpu;
   const lookup = new Uint32Array(4096), w4 = (a, b, c, d) => 0x8F * a + 0x43 * b + 0x1F * c + 0x0E * d, bt = (i, n) => (i >> n) & 1;
   for (let i = 0; i < 4096; i++) lookup[i] = rgba(w4(bt(i, 3), bt(i, 2), bt(i, 1), bt(i, 0)), w4(bt(i, 7), bt(i, 6), bt(i, 5), bt(i, 4)), w4(bt(i, 11), bt(i, 10), bt(i, 9), bt(i, 8)));
+  /* sonido analógico de la placa (latch DA01, líneas activas en bajo): motor, llantas, señal de salida, cuenta y moneda.
+     No hay grabación del original para compararlo, así que las frecuencias son aproximadas */
+  const SR = env.sampleRate || 44100, gs = { latch: 0xFF, crash: -1, gas: 0, p: 0, q: 0, t: 0, lvl: [0, 0, 0, 0, 0], snd: new SegaLDSound(SR, 'cobra') }, sq = []; let sR = 0, sFrac = 0;
+  const gpSample = () => {
+    const S1 = gs.snd, d = 1 / SR, on = i => gs.latch !== 0xFF && !((gs.latch >> i) & 1), L = gs.lvl; gs.t += d;
+    const eng = on(0), tire = on(5) && !on(4), sig = on(4), cnt = on(3) && on(0), coin = on(2) && !on(0) && !on(3);
+    [eng, tire, sig, cnt, coin].forEach((v, i) => { L[i] += ((v ? 1 : 0) - L[i]) * d / (v ? 0.004 : 0.05); });
+    const gas = banks[5] / 255; gs.gas += (gas - gs.gas) * d / 0.9;
+    const f = (banks[2] ? 62 : 48) + (banks[2] ? 190 : 130) * gs.gas; gs.p += 2 * Math.PI * f * d; gs.q += 2 * Math.PI * f * 1.503 * d;
+    let o = L[0] > 0.01 ? L[0] * (0.09 * S1.sq(gs.p, 4) + 0.06 * S1.sq(gs.q, 4) + 0.03 * S1.sq(gs.p * 2, 3)) : 0;
+    if (L[1] > 0.01) o += L[1] * 0.16 * S1.flt(S1.hb[1], S1.noise(), 2100 + 350 * Math.sin(gs.t * 31), 4);
+    if (L[2] > 0.01) o += L[2] * 0.16 * S1.sq(gs.t * 2 * Math.PI * 1050, 1.3);
+    if (L[3] > 0.01) o += L[3] * 0.16 * S1.sq(gs.t * 2 * Math.PI * 525, 1.3);
+    if (L[4] > 0.01) o += L[4] * 0.16 * S1.sq(gs.t * 2 * Math.PI * (gs.t % 0.1 < 0.05 ? 1200 : 1691), 1.3);
+    if (gs.crash >= 0) { if (gs.crash === 0) { S1.kind = 'galaxy'; S1.trig(2); } gs.crash += d; if (gs.crash > 1.2) gs.crash = -1; }
+    return o + (S1.v.length ? S1.sample() * 1.6 : 0);
+  };
   const rd = a => {
     if (a === 0xD800) return inLatch;
     if (a === 0xDA00) return banks[1];
     if (a === 0xDA20) return (mem[0xDA02] & 1) ? banks[5] : banks[6];
     return mem[a];
   };
-  const wr = (a, v) => { if (a < 0xC000) return; if (a === 0xD800) outLatch = v; mem[a] = v; };
+  const wr = (a, v) => { if (a < 0xC000) return; if (a === 0xD800) outLatch = v; else if (a === 0xDA01) gs.latch = v; else if ((a === 0xDAC0 || a === 0xDAE0) && v === 0x90) gs.crash = 0; mem[a] = v; };
   cpu = m.addCPU(Z80CPU({ rd, wr,
     in: p => { switch (p & 0xFF) { case 0x80: return banks[2]; case 0x81: return banks[0]; case 0x82: return banks[3]; case 0x83: return banks[4]; } return 0; },
     out: (p, v) => { if ((p & 0xFF) === 1) { if (v & 0x40) nmie = true; else { nmie = false; if (v === 0) { ldv.write(0xA3); lss = 0x10; rss = 0x01; mem[0xE02E] = 0; } } } } }), 5000000);
@@ -61,7 +78,11 @@ async function drvGPWorld(lib, set, env) {
   return {
     name: set, fps: 29.97, ldp, m, res, ow: W, oh: H,
     get marquee() { return banks[2] ? 'GEAR LO' : 'GEAR HI'; },
-    runField() { m.runUs(FIELD_US); },
+    runField() {
+      m.runUs(FIELD_US); sFrac += SR * FIELD_US / 1e6; const n = sFrac | 0; sFrac -= n;
+      if (sR > 4096) { sq.splice(0, sR); sR = 0; } if (sq.length - sR > SR / 4) sR = sq.length;
+      for (let i = 0; i < n; i++) sq.push(gpSample());
+    },
     input(sw, d) {
       switch (sw) {
         case SW.LEFT: case SW.UP: if (d) { steer = -1; banks[1] &= ~lss; } else { steer = 0; banks[1] = 0xFF; lss = 0x10; rss = 0x01; } break;
@@ -89,7 +110,7 @@ async function drvGPWorld(lib, set, env) {
       }
       buf.set(ov);
     },
-    sample() { return 0; },
+    sample() { return sR < sq.length ? sq[sR++] : 0; }, gs,
     status() { return 'PC ' + cpu.pc.toString(16).padStart(4, '0') + ' · LD-V1000'; }
   };
 }

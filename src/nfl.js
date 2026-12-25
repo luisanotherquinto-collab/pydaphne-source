@@ -1723,85 +1723,102 @@ function decodeGfx(gfx1, gfx2) {
 
 const pal3bit = v => { v &= 7; return (v << 5) | (v << 2) | (v >> 1); };
 
-/* ====================================================== reproductor CED
- * Vocabulario de comandos reconstruido de las 19 llamadas a $9E3F:
- *   $00 stop/estado      $01 play (atractivo)
- *   $02..$05 segmentos fijos que elige el arranque
- *   $0A+n  jugada n, parametro $FF o el byte de ($e08d)  ($9EB1 / $9F05)
- *   $0E    park/blank;  los bits 6-7 del comando son modificadores
- * Estado devuelto (lo decodifica $69D1 con  &$3c ):
- *   $F0 listo   $04/$0C/$1C buscando   $00 ocupado   $FF error
+/* ====================================================== reproductor CED + IPU 91695
+ * Rehecho a partir del desensamblado de la ROM de la IPU (ipu-7-9.a2/.a4) y de un video de la máquina real.
+ * La CPU manda 2 bytes: comando y número de clip.
+ *   $00-$05      banderas (contesta $F0)
+ *   $0A-$19,$FF  acerca el brazo a la zona del disco de esa jugada; no enseña nada ni contesta
+ *   $0A-$19,n    clip n: la CPU sigue con sus gráficos mientras el brazo busca; la IPU espera por lo menos
+ *                125 tics (2.1 s) antes de pasar el monitor al CED y contesta $0F; reproduce hasta el tiempo final
+ *                del clip, lo congela, contesta $F0 y regresa el monitor a los gráficos.
+ *   bits 6-7     canal de audio del volado (no cambian el clip)
+ * El programa principal se queda detenido esperando el $F0 mientras corre el CED (sólo sigue contando el reloj
+ *   del partido, que va por interrupción, igual que en la máquina real).
+ *
+ * La tabla de tiempos de ipu-7-9 es de otra versión del disco (185 y 197 clips; el programa principal pide 207 y
+ * 202), así que ésta se midió sobre el disco Chargers/Raiders: [cuadro inicial, duración] por número de clip a
+ * 29.97 c/s, comprobada con los goles de campo, los touchdowns y las jugadas del video de la máquina real.
+ *   CED_T2 = comandos $0E-$15 (primera mitad)   CED_T1 = $0A-$0D y $16-$19 (segunda mitad)
  */
-const CED_READY = 0xF0, CED_SEEK = 0x0C, CED_BUSY = 0x00, CED_PLAY = 0x38;
+const CED_T2 = [0,0,0,0,0,0,30016,190,30222,208,2234,329,2579,252,30446,257,2847,259,3122,338,30719,252,30987,170,31173,297,31486,213,3476,199,3691,255,
+  31715,386,32117,326,32459,373,32848,229,3962,244,0,0,33093,142,4222,232,33251,122,33389,165,33570,338,4470,151,33924,192,34132,221,34369,221,4637,149,
+  4802,209,34606,268,34890,177,35083,284,5027,160,5203,207,5426,142,5584,224,5824,331,35383,333,6171,355,35732,338,36086,152,36254,256,6542,172,6730,
+  245,6991,220,36526,104,7227,202,36646,297,7445,295,7756,335,8107,334,8457,228,0,0,8701,408,9125,239,9380,693,36959,408,37383,112,37511,169,37696,310,
+  10089,330,10435,219,38022,414,38452,443,38911,422,10670,183,10869,305,39349,371,39736,369,11190,370,11576,363,11955,221,40121,395,40532,252,40800,212,
+  41028,240,12192,317,41284,305,41605,154,41775,243,42034,231,12525,202,12743,168,12927,276,42281,230,42527,218,13219,186,13421,310,13747,295,14058,200,
+  14274,123,42761,232,43009,324,14413,188,14617,248,14881,230,43349,252,15127,273,15416,261,15693,147,15856,134,43617,393,44026,269,16006,302,44311,395,
+  16324,330,44722,280,45018,325,16670,178,16864,216,17096,523,45359,211,17635,300,17951,339,18306,194,18516,167,0,0,18699,519,45586,652,46254,262,46532,
+  160,19234,375,19625,211,19852,273,46708,213,46937,329,47282,341,47639,305,20141,174,20331,254,47960,302,20601,221,48278,319,48613,302,48931,328,49275,
+  374,49665,350,50031,209,20838,211,21065,287,21368,162,21546,151,21713,227,21956,366,50256,338,22338,291,50610,162,22645,234,50788,203,22895,228,23139,
+  297,51007,168,51191,215,23452,141,23609,332,23957,290,51422,181,24263,210,24489,315,24820,252,51619,175,25088,165,51810,345,52171,449,25269,274,25559,
+  387,25962,203,26181,233,52636,230,52882,233,26430,279,26725,185,26926,275,53187,87,0,0,53282,176,27217,240,27473,144,27633,244,53474,223,27893,192,
+  28101,185,53713,187,28302,149,28467,355,53916,146,28838,365,54078,211,54305,150,54471,134,29219,357,29592,408,54621,186,54823,231,55070,209,75,926,0,
+  0,1840,375,1187,566];
+const CED_T1 = [0,0,55295,172,55483,157,55656,204,55876,139,56031,247,56294,246,56556,184,56756,155,56927,138,57081,230,57327,312,57655,194,57865,241,
+  58122,326,58464,248,58728,239,58983,240,59239,277,59532,159,59707,331,60054,162,60232,169,60417,153,60586,183,60785,169,60970,215,61201,228,61445,138,
+  61599,404,62019,364,62399,143,62558,301,62875,166,63057,500,82521,280,82817,122,82955,188,83159,202,83377,182,83575,263,83854,145,84015,250,84281,143,
+  84440,178,84634,195,84845,270,85131,162,85309,292,85617,170,85803,255,86074,115,86205,264,86485,405,86906,202,87124,164,87304,163,87483,185,87684,289,
+  87989,488,88493,339,88848,266,63573,108,63697,159,63872,199,64087,262,64365,341,64722,215,64953,435,65404,177,65597,251,65864,199,66079,301,66396,215,
+  66627,266,66909,197,67122,191,67329,283,67628,180,67824,228,68068,345,68429,242,68687,179,68882,226,69124,171,69311,246,69573,244,69833,191,70040,257,
+  70313,372,70701,191,70908,258,71182,276,71474,243,71733,199,71948,158,72122,306,72444,256,72716,197,89130,210,89356,232,89604,291,89911,151,90078,219,
+  90313,185,90514,414,90944,182,91142,204,91362,122,91500,134,91650,163,91829,167,92012,218,92246,121,92383,220,92619,311,92946,316,93278,247,93541,355,
+  93912,293,94221,220,94457,428,94901,160,95077,223,95316,194,95526,228,95770,258,72929,147,73092,273,73381,339,73736,283,74035,214,74265,217,74498,196,
+  74710,176,74902,197,75115,268,75399,187,75602,159,75777,219,76012,203,76231,128,76375,150,76541,201,76758,187,76961,149,96044,139,96199,186,96401,229,
+  96646,171,96833,328,97177,335,97528,374,97918,215,98149,137,98302,174,98492,211,98719,150,98885,210,99111,311,99438,188,99642,281,99939,204,100159,
+  271,77126,215,77357,283,77656,133,77805,165,77986,147,78149,253,78418,208,78642,189,78847,140,79003,193,79380,215,79212,152,79611,171,79798,177,79991,
+  169,80176,141,80333,140,80489,125,80630,207,80853,287,81156,270,81442,200,81658,500,82174,331,100446,169,100631,199,100846,209,101071,335,101422,129,
+  101567,191,101774,140,101930,129,102075,136,102227,119,102362,112,102490,129,102635,150,1840,375,103246,218,103480,201,103697,201,103914,198,104128,
+  214,104358,369];
+const CED_READY = 0xF0, CED_VIDEO = 0x0F;
+const CED_FPS = 30;                     // frame() se llama una vez por campo de la 91490
+const CED_MIN_WAIT = 125 / 58.77;       // espera mínima de la IPU antes de enseñar el video
+const CED_SEEK = 5.7;                 // lo que tarda el brazo en caer en el clip: de 5 a 7.5 s en la máquina real; aquí la mediana
+const CED_FREEZE = 1.4;                 // cuadro congelado al final del clip
 
 class CedPlayer {
   constructor(onSeek) {
-    this.onSeek = onSeek || null;      // (segundos, playing) -> void
-    this.status = CED_READY;
-    this.busyFrames = 0;
-    this.seekFrames = 0;
-    this.cmd = 0; this.param = 0;
+    this.onSeek = onSeek || null;       // (cuadro, reproduciendo) -> void
+    this.tx = [];                       // respuestas pendientes hacia la CPU: [cuadros que faltan, byte]
+    this.state = 'idle';                // idle | seek | play | freeze
+    this.timer = 0; this.end = 0; this.pos = 0;
     this.playing = false;
-    /* videoActive decide si el monitor ensena el disco o los graficos.
-       En la placa real ese conmutador lo maneja el IPU por sus puertos
-       $10-$13 (ipu_laserdisc_w), no hay clave de color: se comprobo que el
-       CG nunca deja pixeles de valor 0 ni negros, asi que no puede haber
-       mezcla por pixel. Aqui se deduce del propio comando. */
-    this.videoActive = false;
+    this.videoActive = false;           // true = el monitor enseña el CED
     this.log = [];
   }
-  /* Mapa de comando -> posicion en la linea de tiempo del disco (segundos).
-     El disco de NFL Football es continuo: el atractivo al principio y las
-     tomas de cada jugada repartidas a lo largo de la cara. */
-  timeFor(cmd, param) {
-    const base = cmd & 0x3f;
-    if (base === 0x01) return 8;                       // atractivo
-    if (base >= 0x02 && base <= 0x05) return 40 + (base - 2) * 12;
-    if (base >= 0x0a) {
-      const play = base - 0x0a;                        // 0..n jugada
-      const variant = (param === 0xff) ? 0 : (param & 0x0f);
-      return 120 + play * 46 + variant * 6;
-    }
-    return 0;
+  clip(cmd, n) {
+    const b = cmd & 0x3f;
+    if (b < 10 || b > 25) return null;
+    const T = b >= 14 && b <= 21 ? CED_T2 : CED_T1;
+    const s = T[n * 2], d = T[n * 2 + 1];
+    return d ? [s, s + d] : null;
   }
+  set(pos, playing) { this.pos = pos; this.playing = playing; if (this.onSeek) this.onSeek(pos, playing); }
   command(c0, c1) {
-    this.cmd = c0; this.param = c1;
     this.log.push([c0, c1]);
-    const base = c0 & 0x3f;
-
-    /* Todo comando pasa por ocupado -> buscando -> listo. Antes los comandos
-       de parada saltaban a listo de inmediato y no habia ninguna transicion
-       de estado; si el programa espera a ver el disco ocupado antes de
-       esperar a que este listo, esa falta de transicion lo deja colgado. */
-    this.busyFrames = 2;
-    this.status = CED_BUSY;
-
-    if (base === 0x00 || base === 0x0e) {   // stop / park
-      this.playing = false;
-      this.videoActive = false;
-      this.seekFrames = 3;
-      this.endStatus = CED_READY;
-      if (this.onSeek) this.onSeek(null, false);
-      return;
+    const b = c0 & 0x3f;
+    if (this.state !== 'idle') {        // comando nuevo a medio clip: la IPU lo corta
+      this.state = 'idle'; this.videoActive = false; this.tx.length = 0; this.set(this.pos, false);
     }
-    const t = this.timeFor(c0, c1);
-    this.playing = true;
-    this.videoActive = true;
-    this.seekFrames = 8;                 // el brazo del CED tarda en posicionar
-    /* Tiene que acabar en $F0 exacto: $69D1 lo aceptaria como listo con
-       cualquiera de $20/$30/$38, pero $A045 hace  cp $f0  literal contra
-       ($e5bf). Devolver $38 ahi cuelga el juego tras el primer play. */
-    this.endStatus = CED_READY;
-    if (this.onSeek) this.onSeek(t, true);
+    if (b <= 9) { this.tx.push([2, CED_READY]); return; }
+    if (c1 === 0xff) return;            // sólo acerca el brazo
+    const k = this.clip(c0, c1);
+    if (!k) { this.tx.push([2, CED_VIDEO], [8, CED_READY]); return; }
+    this.end = k[1]; this.state = 'seek';
+    this.timer = Math.round(Math.max(CED_MIN_WAIT, CED_SEEK) * CED_FPS);
+    this.set(k[0], false);              // el video se va preparando en pausa, tapado por los gráficos
   }
-
+  /* byte listo para la CPU, o -1 */
+  get reply() { return this.tx.length && this.tx[0][0] <= 0 ? this.tx[0][1] : -1; }
+  taken() { this.tx.shift(); }
   frame() {
-    if (this.busyFrames > 0) {
-      if (--this.busyFrames === 0) this.status = CED_SEEK;
-      return;
+    for (const t of this.tx) if (t[0] > 0) t[0]--;
+    if (this.state === 'seek') {
+      if (--this.timer <= 0) { this.state = 'play'; this.videoActive = true; this.tx.push([0, CED_VIDEO]); this.set(this.pos, true); }
+    } else if (this.state === 'play') {
+      if (++this.pos >= this.end) { this.state = 'freeze'; this.timer = Math.round(CED_FREEZE * CED_FPS); this.set(this.end, false); }
+    } else if (this.state === 'freeze') {
+      if (--this.timer <= 0) { this.state = 'idle'; this.videoActive = false; this.tx.push([0, CED_READY]); }
     }
-    if (this.seekFrames > 0 && --this.seekFrames === 0)
-      this.status = this.endStatus || CED_READY;
   }
 }
 
@@ -1830,8 +1847,8 @@ class NFLMachine {
     this.watchdog = 0;
 
     /* --- HLE del enlace serie 91490 <-> IPU (ver README, seccion 2) --- */
-    this.linkPending = 1;
-    this.linkReply = CED_READY;
+    this.linkPending = 0;               // 1 = la IPU tiene un byte para la CPU
+    this.linkReply = 0;
     this.linkRxBit = 0;
     this.linkTxByte = 0;
     this.linkTxBit = 0;
@@ -1893,7 +1910,7 @@ class NFLMachine {
           else if (pc === 0x012B) {
             const bit = (this.linkReply >> this.linkRxBit) & 1;
             this.linkRxBit = (this.linkRxBit + 1) & 7;
-            if (this.linkRxBit === 0) this.linkPending = 0;
+            if (this.linkRxBit === 0) { this.ced.taken(); this.pollLink(); }
             txda = bit ? 0 : 1;                              // linea invertida
           } else txda = this.linkPending;
           r = (r & 0x7f) | (txda << 7);
@@ -1926,8 +1943,7 @@ class NFLMachine {
             if (this.ipuCmdN === 2) {
               this.ipuCmdN = 0;
               this.ced.command(this.ipuCmd[0], this.ipuCmd[1]);
-              this.linkReply = this.ced.status;
-              this.linkPending = 1;
+              this.pollLink();
             }
           }
         }
@@ -1939,6 +1955,9 @@ class NFLMachine {
     if (p === 0xe8) return;
     if (p >= 0xf0 && p <= 0xf3) { this.ctc.write(p & 3, v); return; }
   }
+
+  /* la IPU sólo contesta cuando pasa algo; antes contestaba "listo" en cada campo */
+  pollLink() { const r = this.ced.reply; if (r < 0) this.linkPending = 0; else { this.linkReply = r; this.linkPending = 1; } }
 
   /* -------------------------------------------------- un campo de video */
   runFrame() {
@@ -1959,8 +1978,7 @@ class NFLMachine {
       }
     }
     this.ced.frame();
-    this.linkReply = this.ced.status;
-    this.linkPending = 1;
+    this.pollLink();
     if (++this.watchdog >= 16) { this.watchdog = 0; this.reset(); }
   }
 
@@ -2068,15 +2086,15 @@ async function drvNFL(lib, set, env) {
     snt: await cat(['nfl-sqtk-11-15-83.u2', 'nfl-sqtk-11-15-83.u3', 'nfl-sqtk-11-15-83.u4', 'nfl-sqtk-11-15-83.u5'], 16384),
     ipu: await cat(['ipu-7-9.a2', 'ipu-7-9.a4'], 16384)
   };
-  let pos = 0, playing = false;          /* posición del CED en cuadros (29,97/s) */
-  const mach = new NFLCORE.NFLMachine(NFLCORE.Z80, ROMS, { onCedSeek: (t, pl) => { if (t === null) { playing = false; return; } pos = Math.round(t * 29.97); playing = !!pl; } });
+  const mach = new NFLCORE.NFLMachine(NFLCORE.Z80, ROMS, {}), ced = mach.ced;
   const ssio = new NFLCORE.SSIO(NFLCORE.Z80, ROMS.ssio), snt = new NFLCORE.SquawkNTalk(ROMS.snt);
   mach.snt = snt; mach.ssioWrite = (o, v) => ssio.write(o, v); mach.ssioStatus = () => ssio.status; mach.cpu.reset();
   const W = 512, H = 480, pens = new Uint8Array(W * H), pri = new Uint8Array(W * H);
   const sr = env.sampleRate || 44100, aq = [];
   const ldp = {
-    get frame() { return pos; }, frac: 0,
-    get status() { return playing ? LDP_PLAYING : LDP_PAUSED; }, get target() { return pos; },
+    get frame() { return ced.pos; }, frac: 0,
+    get status() { return ced.playing ? LDP_PLAYING : LDP_PAUSED; }, get target() { return ced.pos; },
+    get lead() { return ced.state === 'seek' ? ced.timer / 30 : 0; },   /* segundos que faltan para enseñar el video */
     fps: 29.97, speedNum: 1, speedDen: 1, audio1: true, audio2: true, squelchSearch: false,
     get log() { return mach.ced.log.slice(-6).map(l => l[0].toString(16) + ',' + l[1].toString(16)); }
   };
@@ -2091,7 +2109,6 @@ async function drvNFL(lib, set, env) {
     get videoBlank() { return !mach.ced.videoActive; },
     keymap: { KeyQ: 61, KeyW: 62, KeyE: 63, KeyR: 64, KeyY: 65, KeyZ: 66, Enter: 70, KeyU: 71, KeyI: 72, KeyO: 73, KeyP: 74, BracketLeft: 75, KeyX: 76 },
     runField() {
-      if (playing && (field & 1)) pos++;
       if (++field & 1) return;                       /* la 91490 corre a 30 campos/s */
       mach.runFrame();
       const n = Math.round(sr / 30), buf = new Float32Array(n);
@@ -2123,7 +2140,7 @@ async function drvNFL(lib, set, env) {
       mach.render(new Uint8Array(buf.buffer, buf.byteOffset, buf.length * 4), pens, pri);
     },
     sample() { return aq.length ? aq.shift() * 0.8 : 0; },
-    status() { return 'Z80 PC ' + mach.cpu.pc.toString(16) + ' · CED ' + (mach.ced.videoActive ? 'video' : 'gráficos') + ' ' + pos; }
+    status() { return 'Z80 PC ' + mach.cpu.pc.toString(16) + ' · CED ' + ({ idle: 'gráficos', seek: 'buscando', play: 'video', freeze: 'congelado' })[ced.state] + ' ' + ced.pos; }
   };
   return G;
 }

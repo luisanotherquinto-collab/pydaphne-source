@@ -31,7 +31,7 @@ async function drvTopGear(lib, set, env) {
   const sn1 = makeSN76496(4000000, env.sampleRate), sn2 = makeSN76496(4000000, env.sampleRate);
   const ch = [0, 1, 2].map(() => ({ id: 0, pos: 0, loop: false }));
   let ctrl = 0, outLatch = 0xFF, inLatch = 0, lamp1 = 0, lamp2 = 0, in0 = 0xFF, wheel = 0x80, wheelV = 0, cpu;
-  const DSW1 = 0x06;
+  const DSW1 = 0x07;   /* rev. 2: SW1:1 (vistas de giro de los autos) encendido por defecto, audio del disco y lámparas */
   const busy = () => ch.reduce((b, c, i) => b | (c.id ? 1 << i : 0), 0);
   const bcd = n => { const s = String(Math.max(0, n | 0) % 100000).padStart(5, '0'); return [+s[0], (+s[1] << 4) | +s[2], (+s[3] << 4) | +s[4]]; };
   const rd = a => {

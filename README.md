@@ -17,6 +17,7 @@ tools/
   build_web.py      arma el receptor web desde src/
   make_frontend.py  versión sin interfaz para frontends: un .bat por juego + build_windows.bat
   html2pydaphne.py  convierte un receptor HTML (un archivo, carpeta o zip) en app PyDaphne
+  patch_alg.py      pone al día tu alg.html (sonido de Paula y juegos PAL de Picmatic)
 roms/           pon aquí tus zips (no se incluyen)
 drivers_ref/    drivers MAME de referencia de los playable placeholders (atomcast.cpp)
 the act game/   kit de recompilación de The Act (motor "decaf", recompilador Thumb-2 → JS, build_act.py)
@@ -84,6 +85,21 @@ botón: Galaxian³ hasta 6, COPS y ALG 2 pistolas, NFL 2 jugadores). Tab abre la
 
 mp4 local, URL directa o YouTube (en la tarjeta del canal), o asignado desde PyDaphne.
 Efecto CRT NTSC con sprite blending en MENÚ › Imagen y sonido.
+
+## Cambios de diciembre de 2026
+
+- **Sonido con hora** (`SndRing` y `StepBox` en `src/snd_ay.js`): cada escritura a un chip o DAC se convierte a muestras en su
+  momento, no al final del campo.
+- **AY-3-8910** (`src/snd_ay.js`): tono, ruido y envolvente con los divisores de MAME. Antes sonaba una octava abajo y la
+  envolvente iba 16 veces más lenta; afecta a todos los juegos con AY.
+- **MACH 3, Us vs Them y Cobra Command** (`src/snd_r2.js`): placa Gottlieb rev. 2 completa, con la voz SP0250.
+- **Cube Quest** (`src/cubeq.js`): los 16 canales del DAC, en estéreo.
+- **Cliff Hanger** (`src/drivers.js`): los dos 555 sintetizados y ajustados a las grabaciones de la placa.
+- **Picmatic** (`src/alg.js` y `tools/patch_alg.py`): se oyen los disparos y las monedas del Amiga.
+- **Familia Astron Belt**: sonidos sintetizados. **Badlands** y **LGP**: tempo y motor corregidos.
+- Discos en línea (YouTube e Internet Archive) y listas por canal, expansor de Star Rider, letra propia del LDP-1450 en COPS y
+  Dragon's Lair II.
+- Módulos nuevos: `roadrunr`, `sternlg`, `playland`, `dstalker`, `visgolf`, `bsgalacr`, `cavespdr`.
 
 ## Licencia
 

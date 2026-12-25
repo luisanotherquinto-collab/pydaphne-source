@@ -10,7 +10,7 @@
 'use strict';
 
 const SW = { UP: 0, LEFT: 1, DOWN: 2, RIGHT: 3, START1: 4, START2: 5, BUTTON1: 6, BUTTON2: 7, BUTTON3: 8,
-  COIN1: 9, COIN2: 10, SKILL1: 11, SKILL2: 12, SKILL3: 13, SERVICE: 14, TEST: 15, TILT: 21,
+  COIN1: 9, COIN2: 10, SKILL1: 11, SKILL2: 12, SKILL3: 13, SERVICE: 14, TEST: 15, TILT: 21, ADVANCE: 22,   /* ADVANCE: el F2 de MAME (tecla 8) */
   DISCARD1: 30, DISCARD2: 31, DISCARD3: 32, DISCARD4: 33, DISCARD5: 34 };
 
 const rgba = (r, g, b, a) => ((a === undefined ? 255 : a) << 24 | b << 16 | g << 8 | r) >>> 0;
@@ -112,6 +112,39 @@ async function drvLair(lib, set, env) {
 }
 
 /* ======================================================== CLIFF HANGER */
+/* Sonidos de Cliff Hanger sintetizados: la placa trae dos 555 (RA 24k, RB 10k, C 0.047 y 0.1 µF; cliffhgr_a.cpp de MAME) que el
+   puerto 0x46 enciende con los bits 0 y 1.  Frecuencias, filtros y duración ajustados a las grabaciones de la placa
+   (cliff_correct 725 Hz · cliff_wrong 397 Hz · cliff_startup los dos a la vez, 721 + 370 Hz) */
+class Cliff555 {
+  constructor(sr) {
+    this.sr = sr; this.ring = new SndRing(sr); this.ev = []; this.val = 0; this.hold = 0;
+    const k = f => 1 - Math.exp(-2 * Math.PI * f / sr);
+    this.osc = [{ lp: k(1000), hp: 1 - k(1000), g: 3.2 }, { lp: k(1500), hp: 1 - k(150), g: 1.34 }];
+    for (const o of this.osc) { o.v = 0; o.hi = true; o.l = o.h = o.p = o.m = 0; }
+    this.lp2 = k(2500);
+  }
+  write(t, v) { this.ev.push(t, v & 3); }
+  /* carga por RA+RB y descarga por RB entre 1/3 y 2/3 de la alimentación; 8 pasos por muestra */
+  wave(o, f, on) {
+    let a = 0;
+    if (on) {
+      const T = 1 / f, dt = 1 / this.sr / 8, ka = 1 - Math.exp(-dt / (T * 34 / 44 / Math.LN2)), kb = 1 - Math.exp(-dt / (T * 10 / 44 / Math.LN2));
+      for (let i = 0; i < 8; i++) { if (o.hi) { o.v += (1 - o.v) * ka; if (o.v >= 2 / 3) o.hi = false; } else { o.v -= o.v * kb; if (o.v <= 1 / 3) o.hi = true; } if (o.hi) a += 0.125; }
+    } else { o.v = 0; o.hi = true; }
+    o.l += (a - o.l) * o.lp; o.h = o.hp * (o.h + o.l - o.p); o.p = o.l; o.m += (o.h - o.m) * this.lp2;
+    return o.m * o.g;
+  }
+  endField(tEnd) {
+    const ev = this.ev; let i = 0;
+    this.ring.render(tEnd, t => {
+      while (i < ev.length && ev[i] <= t) { const v = ev[i + 1]; if (v !== this.gate) { this.gate = v; if (v) { this.val = v; this.hold = [0, 0.0497, 0.0756, 0.1253][v] * this.sr; } } i += 2; }
+      if (this.hold > 0) this.hold--; else if (!this.gate) this.val = 0;
+      const v = this.val, both = v === 3;
+      return (this.wave(this.osc[0], both ? 721 : 725, v & 1) + this.wave(this.osc[1], both ? 370 : 397, v & 2)) * (both ? 0.62 : 1);
+    });
+    ev.splice(0, i);
+  }
+}
 async function drvCliff(lib, set, env) {
   const mem = new Uint8Array(0x10000);
   const res = await lib.loadSet(set, ROMDEFS[set], { m_cpumem: mem });
@@ -121,8 +154,8 @@ async function drvCliff(lib, set, env) {
   if (set === 'cliff') { banks[1] = 0; banks[2] = 0xF3; banks[3] = 0x3F; banks[4] = 0xFD; }
   else if (gtg) { banks[1] = 0x01; banks[2] = 0xF3; banks[3] = 0x1F; banks[4] = 0xFD; }
   else { banks[1] = 0x4F; banks[2] = 0xF3; }
-  let bankIdx = 0, frameStr = '00000', frameVal = 0, lastL = 0, blips = 0, blipCount = 0, lastBlip = 0, lastSnd = 0;
-  const beeps = [];
+  let bankIdx = 0, frameStr = '00000', frameVal = 0, lastL = 0, blips = 0, blipCount = 0, lastBlip = 0;
+  const snd = new Cliff555(env.sampleRate);
   const rd = a => { a &= 0xFFFF; if (gtg && a === 0xE1BA && ldp.status === LDP_PLAYING) return 0x01; return mem[a]; };
   const wr = (a, v) => { a &= 0xFFFF; if (a >= 0xA000) mem[a] = v; };
   let cpu;
@@ -140,7 +173,7 @@ async function drvCliff(lib, set, env) {
     switch (p & 0xFF) {
       case 0x44: if (lastL === 0x10 && v === 0x5E) { lastL = 0; break; } vdp.writeData(v); lastL = v; break;
       case 0x54: vdp.writeCtrl(v); break;
-      case 0x46: if ((v & 0xF) !== lastSnd) { lastSnd = v & 0xF; if (lastSnd >= 1 && lastSnd <= 3) beeps.push({ f: [0, 880, 220, 660][lastSnd], n: 6000 }); } break;
+      case 0x46: snd.write(cpu.cycles() / 4, v); break;
       case 0x57: frameVal = pr.currentFrame(); frameStr = String(frameVal).padStart(5, '0'); break;
       case 0x60: if (v < 10) bankIdx = v; break;
       case 0x66: if (v === 1) {
@@ -154,10 +187,9 @@ async function drvCliff(lib, set, env) {
   cpu.reset();
   m.every(1e6 / 29.97, () => cpu.irq());
   m.every(FIELD_US, () => { ldp.field(); if (vdp.vblank()) cpu.nmi(); });
-  let bph = 0;
   const G = {
     name: set, fps: 29.97, ldp, m, res, ow: 256, oh: 192,
-    runField() { m.runUs(FIELD_US); },
+    runField() { m.runUs(FIELD_US); snd.endField(m.timeUs); },
     input(sw, d) {
       const b = (i, bit) => { banks[i] = d ? banks[i] & ~bit : banks[i] | bit; };
       switch (sw) {
@@ -171,11 +203,7 @@ async function drvCliff(lib, set, env) {
       const p = vdp.render();
       for (let i = 0; i < p.length; i++) { const c = TMS_PAL[p[i]]; buf[i] = c[3] ? rgba(c[0], c[1], c[2]) : 0; }
     },
-    sample() {
-      if (!beeps.length) return 0;
-      const b = beeps[0]; bph += b.f / env.sampleRate; if (--b.n <= 0) beeps.shift();
-      return (bph % 1 < 0.5 ? 0.25 : -0.25);
-    },
+    snd, sample() { return snd.ring.next(); },
     status() { return 'PC ' + cpu.pc.toString(16).padStart(4, '0') + ' · PR-8210 · VDP modo ' + ((vdp.reg[1] & 0x10) ? 'texto' : (vdp.reg[0] & 2) ? 'G-II' : 'G-I'); }
   };
   return G;
@@ -246,6 +274,13 @@ async function drvEsh(lib, set, env) {
   const m = new Machine(), ldp = new LDP(29.97), ldv = new LDV1000(ldp, (typeof window !== 'undefined' && window.ESH_LDOPT) || {});
   const banks = new Uint8Array(4).fill(0xFF);
   let hi = 0, blank = 0, beep = 0, bph = 0;
+  /* LD TROUBLE: la NMI manda la cola de comandos byte por byte y, después del último, espera leer "no listo"
+     (bit 7 en 0) antes de cerrar la cola. Una búsqueda instantánea contesta 0xD0 (listo) antes de esa lectura,
+     la cola nunca se cierra y la tarea que espera el disco cae en LD TROUBLE. El LD-V1000 real tarda varios
+     campos en buscar: mínimo 6 y más entre más lejos salta. */
+  const ldSearch = ldp.search.bind(ldp);
+  ldp.search = (f, blocking) => { const t = typeof f === 'string' ? parseInt(f, 10) || 0 : f, d = Math.abs(t - ldp.frame);
+    ldp.searchFields = Math.min(40, 6 + Math.floor(d / 900)); return ldSearch(f, blocking); };
   const pal = new Uint32Array(256), G4 = 1 / 4.0;
   for (let i = 0; i < 256; i++) {
     const c = prom[i + 256], bit = n => (c >> n) & 1;
@@ -292,7 +327,8 @@ async function drvEsh(lib, set, env) {
       }
     },
     sample() { if (beep <= 0) return 0; beep--; bph += 1000 / env.sampleRate; return bph % 1 < 0.5 ? 0.2 : -0.2; },
-    status() { return 'PC ' + cpu.pc.toString(16).padStart(4, '0') + ' · LD-V1000'; }
+    status() { return 'PC ' + cpu.pc.toString(16).padStart(4, '0') + ' · LD-V1000'; },
+    _mem: mem, _ldv: ldv
   };
 }
 
@@ -394,6 +430,9 @@ async function drvBadlands(lib, set, env) {
   let irqOn = proto, firqOn = proto, nmiOn = proto, videoBlank = false, shootLed = false;
   const charBase = proto ? 0x2000 : 0x4000, cxo = proto ? 12 : 6, cyo = proto ? 1 : 2;
   const sn = makeSN76496(14318180 / 8, env.sampleRate);
+  /* el programa de sonido corre en la FIRQ y cambia tono y volumen 8 veces por campo: cada escritura lleva su hora */
+  const sev = [], sq = [], SR = env.sampleRate || 44100; let ft0 = 0, sfr = 0;
+  const snw = v => { sev.push(m.timeUs + cpu.c_done() - ft0, v); };
   const pal = new Uint32Array(16);
   for (let i = 0; i < 16; i++) {
     const c = prom[i], b = n => (c >> n) & 1;
@@ -405,22 +444,29 @@ async function drvBadlands(lib, set, env) {
   const wr = proto
     ? (a, v) => {
       if (a === 0x0400) ldv.write(v); else if (a === 0x0802) shootLed = !!v; else if (a === 0x0803) videoBlank = !!v;
-      else if (a === 0x1400) sn.write(v);
+      else if (a === 0x1400) snw(v);
       if (a < 0xC000) mem[a] = v;
     }
     : (a, v) => {
-      if (a === 0x0000) sn.write(bitrev8(v)); else if (a === 0x0800) ldv.write(v); else if (a === 0x1000) shootLed = !!v;
+      if (a === 0x0000) snw(bitrev8(v)); else if (a === 0x0800) ldv.write(v); else if (a === 0x1000) shootLed = !!v;
       else if (a === 0x1003) videoBlank = !!v; else if (a === 0x1004) nmiOn = !!v; else if (a === 0x1006) irqOn = !!v; else if (a === 0x1007) firqOn = !!v;
       if (a < 0xC000) mem[a] = v;
     };
-  const cpu = m.addCPU(M6809CPU(rd, wr), 14318180 / 4);
+  const cpu = m.addCPU(M6809CPU(rd, wr), 14318180 / 4); cpu.c_done = () => cpu.done * 4e6 / 14318180;
   cpu.reset();
   m.every(1e6 / 59.94, () => { ldp.field(); if (irqOn) cpu.irq(); if (nmiOn) cpu.nmi(); });
-  m.every(8e6 / 59.94, () => { if (firqOn) cpu.firq(); });
+  /* FIRQ = reloj del sonido: 8 veces por campo (480 Hz).  La moneda dura 266 pasos = 0.55 s; antes iba a 1 cada 8 campos, 64 veces más lento */
+  m.every(1e6 / 59.94 / 8, () => { if (firqOn) cpu.firq(); });
   return {
     name: set, fps: 29.97, ldp, m, res, ow: 320, oh: 240,
     get videoBlank() { return videoBlank; },
-    runField() { m.runUs(FIELD_US); },
+    runField() {
+      ft0 = m.timeUs; m.runUs(FIELD_US);
+      sfr += SR * FIELD_US / 1e6; const n = Math.floor(sfr); sfr -= n; let j = 0;
+      for (let i = 0; i < n; i++) { const t = i * 1e6 / SR; while (j < sev.length && sev[j] <= t) { sn.write(sev[j + 1]); j += 2; } sq.push(sn.sample()); }
+      while (j < sev.length) { sn.write(sev[j + 1]); j += 2; }
+      sev.length = 0; if (sq.length > SR / 4) sq.splice(0, sq.length - SR / 4);
+    },
     input(sw, d) {
       const b = bit => { banks[0] = d ? banks[0] & ~bit : banks[0] | bit; };
       switch (sw) {
@@ -437,7 +483,7 @@ async function drvBadlands(lib, set, env) {
         }
       }
     },
-    sample() { return sn.sample(); },
+    sample() { return sq.length ? sq.shift() : 0; },
     status() { return 'PC ' + cpu.pc.toString(16).padStart(4, '0') + ' · 6809 · LD-V1000' + (shootLed ? ' · ¡SHOOT!' : ''); }
   };
 }

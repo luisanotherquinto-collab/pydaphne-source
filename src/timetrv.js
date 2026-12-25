@@ -43,6 +43,133 @@ class LDV4200 {
   }
 }
 
+/* ---- Gabinete holográfico de Time Traveler: el video flota sobre el escenario de vidrio negro (Glass Stage de la
+   p. 27 del manual: triángulo, cuadrado, largo, alto, redondo, triángulo en el arco del fondo), el display de 16
+   caracteres de 14 segmentos (placa con ICM7243) en verde y reflejado en el vidrio, y el borde naranja del mueble ---- */
+const TT_SEG = (() => {   /* bits: a0 b1 c2 d3 e4 f5 g6 h7(g2) j8(vertical sup.) m9(vertical inf.) w10(diag. inf. izq.) x11(diag. sup. izq.) y12(diag. sup. der.) z13(diag. inf. der.) */
+  const B = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5, g: 6, h: 7, j: 8, m: 9, w: 10, x: 11, y: 12, z: 13 };
+  const F = { '0': 'abcdefwy', '1': 'bcy', '2': 'abdegh', '3': 'abcdh', '4': 'bcfgh', '5': 'acdfgh', '6': 'acdefgh', '7': 'abc', '8': 'abcdefgh', '9': 'abcdfgh',
+    A: 'abcefgh', B: 'abcdhjm', C: 'adef', D: 'abcdjm', E: 'adefg', F: 'aefg', G: 'acdefh', H: 'bcefgh', I: 'adjm', J: 'bcde', K: 'efgyz', L: 'def', M: 'bcefxy',
+    N: 'bcefxz', O: 'abcdef', P: 'abefgh', Q: 'abcdefz', R: 'abefghz', S: 'acdfgh', T: 'ajm', U: 'bcdef', V: 'efwy', W: 'bcefwz', X: 'wxyz', Y: 'xym', Z: 'adwy',
+    '-': 'gh', '+': 'ghjm', '*': 'ghjmwxyz', '/': 'wy', '\\': 'xz', ':': 'jm', '!': 'jm', ',': 'w', "'": 'j', '"': 'bj', '=': 'dgh', '?': 'abhm', '$': 'acdfghjm',
+    '<': 'yz', '>': 'xw', '(': 'yz', ')': 'xw', '[': 'adef', ']': 'abcd', '%': 'cfwy', '&': 'adegxyz', '#': 'bcdghjm', '@': 'abdefhj', '_': 'd', '^': 'wz' };
+  const t = {}; for (const k in F) { let v = 0; for (const s of F[k]) v |= 1 << B[s]; t[k] = v; } return t;
+})();
+function ttCabinet(W, H) {
+  const C = { W, H };
+  const RH = 380, AX = 0.43, CROP = 0.9, RY0 = Math.round(300 - AX * RH);   /* el eje del reflejo del disco queda sobre el vidrio en y≈300 */
+  const black = () => { const b = new Uint32Array(W * H); b.fill(0xFF000000); return b; };
+  const addPx = (buf, i, r, g, b) => { const d = buf[i]; buf[i] = (0xFF000000 | (Math.min(255, ((d >> 16) & 255) + b) << 16) | (Math.min(255, ((d >> 8) & 255) + g) << 8) | Math.min(255, (d & 255) + r)) >>> 0; };
+  /* ---------- fondo: interior del mueble y placa del display ---------- */
+  const bg = black();
+  for (let y = 0; y < 130; y++) for (let x = 0; x < W; x++) { const v = Math.max(0, 1 - y / 130) * Math.max(0, 1 - Math.abs(x - W / 2) / (W * 0.6)); bg[y * W + x] = rgba(v * 16 | 0, v * 8 | 0, v * 26 | 0); }
+  const PX0 = 126, PX1 = 514, PY0 = 16, PY1 = 74, DIG_X = 136, DIG_Y = 31, DW = 23;
+  swPaint(bg, W, H, swMask(sdRound((PX0 + PX1) / 2, (PY0 + PY1) / 2 + 1, (PX1 - PX0) / 2 + 1, (PY1 - PY0) / 2 + 1, 5)), [58, 62, 66]);
+  swPaint(bg, W, H, swMask(sdRound((PX0 + PX1) / 2, (PY0 + PY1) / 2, (PX1 - PX0) / 2, (PY1 - PY0) / 2, 5)), [8, 9, 9]);
+  swPaint(bg, W, H, swMask(sdRound((PX0 + PX1) / 2, (PY0 + PY1) / 2, (PX1 - PX0) / 2 - 4, (PY1 - PY0) / 2 - 4, 3)), [4, 12, 6]);
+  const polys = segPolys(0, 0, 15, 28), segM = [], segG = [];
+  for (let b = 0; b < 14; b++) { const sd = sdPoly(polys[b]); segM.push(swMask(sd)); segG.push(swBlur(swMask(sd, 1), 3)); }
+  for (let i = 0; i < 16; i++) for (let b = 0; b < 14; b++) swPaint(bg, W, H, segM[b], [4, 11, 6], 1, DIG_X + DW * i + 4, DIG_Y);
+  const plate = bg.slice();   /* placa sin encender */
+  const cellY0 = DIG_Y - 6, cellH = 40, cells = new Map();
+  const cell = v => { let c = cells.get(v); if (c) return c; const t = plate.slice(), x0 = DIG_X;
+    for (let b = 0; b < 14; b++) if ((v >> b) & 1) swPaint(t, W, H, segG[b], [40, 255, 90], 0.5, x0 + 4, DIG_Y);
+    for (let b = 0; b < 14; b++) if ((v >> b) & 1) swPaint(t, W, H, segM[b], [150, 255, 160], 1, x0 + 4, DIG_Y);
+    c = new Uint32Array(DW * cellH); for (let y = 0; y < cellH; y++) for (let x = 0; x < DW; x++) c[y * DW + x] = t[(cellY0 + y) * W + x0 + x];
+    if (cells.size > 300) cells.clear(); cells.set(v, c); return c; };
+  /* ---------- luz que se suma: piezas de acrílico fluorescente, sus reflejos y el canto del vidrio ---------- */
+  const lit = black();
+  const ARC = { cx: 320, cy: 345, rx: 300, ry: 120 }, arcY = x => ARC.cy - ARC.ry * Math.sqrt(Math.max(0, 1 - ((x - ARC.cx) / ARC.rx) ** 2));
+  for (let x = 24; x < W - 24; x++) { const y = arcY(x), yi = Math.floor(y), f = y - yi, k = 0.55 * Math.min(1, Math.min(x - 24, W - 24 - x) / 60);
+    for (const [yy, a] of [[yi - 1, 0.25 * (1 - f)], [yi, 1 - f * 0.6], [yi + 1, 0.4 + f * 0.6], [yi + 2, 0.25 * f]]) if (yy >= 0 && yy < H) addPx(lit, yy * W + x, 30 * a * k | 0, 60 * a * k | 0, 70 * a * k | 0); }
+  const shade = (c, k) => c.map(v => Math.min(255, Math.round(v * k)));
+  const face = (pts, c) => swPaint(lit, W, H, swMask(sdPoly(pts)), c);
+  const glow = (pts, c, a) => swPaint(lit, W, H, swBlur(swMask(sdPoly(pts), 2), 6), c, a);
+  const props = [];
+  const prop = (x, kind, col) => {
+    const by = Math.round(arcY(x) + 5), s = 0.62 + (by - 228) / 55 * 0.38, P = [];
+    const box = (w, h, d) => { const x0 = x - w * s / 2, x1 = x + w * s / 2, t = by - h * s, dx = d * s * 0.7 * (x < 320 ? 1 : -1), dy = -d * s * 0.45;
+      P.push([[[x0, by], [x1, by], [x1, t], [x0, t]], 1], [[[x0, t], [x1, t], [x1 + dx, t + dy], [x0 + dx, t + dy]], 1.25],
+        [dx > 0 ? [[x1, by], [x1 + dx, by + dy], [x1 + dx, t + dy], [x1, t]] : [[x0, by], [x0, t], [x0 + dx, t + dy], [x0 + dx, by + dy]], 0.62]); };
+    if (kind === 'triangle') { const w = 62 * s, h = 70 * s; P.push([[[x - w / 2, by], [x + w * 0.12, by + 8 * s], [x + w * 0.05, by - h]], 1.1], [[[x + w * 0.12, by + 8 * s], [x + w / 2, by - 2 * s], [x + w * 0.05, by - h]], 0.7]); }
+    else if (kind === 'wedge') { const w = 40 * s, h = 96 * s; P.push([[[x - w / 2, by], [x + w * 0.2, by + 4 * s], [x + w * 0.05, by - h], [x - w * 0.3, by - h * 0.92]], 1.05], [[[x + w * 0.2, by + 4 * s], [x + w / 2, by - 3 * s], [x + w * 0.26, by - h * 0.97], [x + w * 0.05, by - h]], 0.65]); }
+    else if (kind === 'tall') box(30, 84, 16); else if (kind === 'long') box(26, 96, 22); else if (kind === 'square') box(50, 30, 14);
+    else if (kind === 'round') { const r = 17 * s, h = 46 * s; for (let k = 0; k < 8; k++) { const xa = x - r + 2 * r * k / 8, xb = x - r + 2 * r * (k + 1) / 8, m = 0.55 + 0.6 * Math.sin(Math.PI * (k + 0.5) / 8);
+        P.push([[[xa, by], [xb, by], [xb, by - h], [xa, by - h]], m]); }
+      P.push([[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => [x + r * Math.cos(k * Math.PI / 6), by - h + r * 0.35 * Math.sin(k * Math.PI / 6)]), 1.3]); }
+    let x0 = W, x1 = 0, y0 = H; for (const [pts] of P) for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); }
+    for (const [pts, k] of P) glow(pts, col, 0.22);
+    for (const [pts, k] of P) face(pts, shade(col, k * 0.82));
+    props.push({ x0: Math.max(0, Math.floor(x0) - 8), x1: Math.min(W - 1, Math.ceil(x1) + 8), y0: Math.max(0, Math.floor(y0) - 8), by: by + (kind === 'triangle' ? 8 * s : 4 * s) | 0 });
+  };
+  prop(66, 'triangle', [255, 110, 25]); prop(150, 'tall', [60, 235, 80]); prop(238, 'round', [215, 60, 255]);
+  prop(404, 'square', [235, 255, 70]); prop(492, 'long', [40, 120, 255]); prop(574, 'wedge', [255, 40, 30]);
+  /* reflejo en el vidrio: cada pieza volteada bajo su base, más tenue y desvanecido */
+  for (const p of props) { const hgt = p.by - p.y0;
+    for (let k = 1; k < hgt; k++) { const sy = p.by - k, dy = p.by + k; if (dy >= H || sy < 0) continue; const f = 0.34 * (1 - k / hgt) ** 1.6;
+      for (let x = p.x0; x <= p.x1; x++) { const s = lit[sy * W + x]; if ((s & 0xFFFFFF) === 0) continue; addPx(lit, dy * W + x, (s & 255) * f | 0, ((s >> 8) & 255) * f | 0, ((s >> 16) & 255) * f | 0); } } }
+  const toList = (buf, y0, y1) => { const I = [], V = []; for (let i = y0 * W; i < y1 * W; i++) { const v = buf[i] & 0xFFFFFF; if (((v & 255) + ((v >> 8) & 255) + ((v >> 16) & 255)) > 15) { I.push(i); V.push(v); } } return { I: Int32Array.from(I), V: Uint32Array.from(V) }; };
+  const litList = toList(lit, 0, H); C.nLit = litList.I.length;
+  /* ---------- frente: borde naranja del mueble (abajo), capota (esquinas de arriba) y la etiqueta ---------- */
+  const fg = new Uint32Array(W * H);
+  const rimY = x => 432 + 22 * ((x - W / 2) / (W / 2)) ** 2;
+  for (let x = 0; x < W; x++) { const ry = rimY(x);
+    for (let y = Math.floor(ry) - 1; y < H; y++) { const t = (y - ry) / (H - ry + 1), a = Math.max(0, Math.min(1, y - ry + 1)); if (a <= 0) continue;
+      const lip = y - ry < 3 ? 0.45 : y - ry < 4.5 ? 1.35 : 1, k = lip * (1 - 0.32 * t) * (1 - 0.18 * Math.abs(x - W / 2) / (W / 2));
+      swBlend(fg, y * W + x, Math.min(255, 228 * k) | 0, Math.min(255, 92 * k) | 0, Math.min(255, 44 * k) | 0, a); } }
+  for (let y = 0; y < 190; y++) for (let x = 0; x < W; x++) { const e = ((x - 320) / 430) ** 2 + ((y - 340) / 365) ** 2; if (e < 0.98) continue;
+    const a = Math.min(1, (e - 0.98) * 40), k = (0.30 + 0.45 * Math.min(1, (e - 0.98) * 2.5)) * (1 - y / 320), edge = e < 1.0 ? 1.6 : 1;
+    swBlend(fg, y * W + x, Math.min(255, 200 * k * edge) | 0, Math.min(255, 76 * k * edge) | 0, Math.min(255, 36 * k * edge) | 0, a); }
+  swPaint(fg, W, H, swMask(sdRound(122, 461, 88, 16, 3)), [10, 9, 9]);
+  [['ABSOLUTELY', 448], ['NO FOOD OR DRINK', 458], ['ON THIS GAME', 468]].forEach(([s, y]) => swLabelAt(fg, W, H, s, 122, y - 2, 0.75, 0.55, [236, 104, 58]));
+  /* ---------- capa que oscurece el reflejo del disco y funde los bordes del video ---------- */
+  let shadeLayer = null, shadeKey = '';
+  const mkShade = (rw, rh) => { const b = new Uint32Array(rw * rh), ax = AX / CROP * rh;
+    for (let y = 0; y < rh; y++) { const r = y < ax - 4 ? 0 : Math.min(0.93, 0.42 + 0.55 * (y - ax) / (rh - ax)) * Math.min(1, (y - ax + 4) / 10);
+      for (let x = 0; x < rw; x++) { const e = Math.max(0, 1 - Math.min(x, rw - 1 - x, y * 1.6) / 26), a = Math.max(r, e * e); b[y * rw + x] = (Math.round(a * 255) << 24) >>> 0; } }
+    return b; };
+  /* ---------- lienzos: en la DLL el búfer se escribe directo; en la web con putImageData ---------- */
+  const mk = (w, h, buf, opaque) => { const c = document.createElement('canvas'); c.width = w; c.height = h; if (opaque) c._opaque = true; put(c, buf); return c; };
+  const put = (c, buf) => { if (c._u32) c._u32().set(buf); else c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf.buffer.slice(0)), c.width, c.height), 0, 0); };
+  const bgC = mk(W, H, bg, true), fgC = mk(W, H, fg);
+  const addBuf = new Uint32Array(W * H); let addC = null, ledList = { I: new Int32Array(0), V: new Uint32Array(0) }, ledKey = null;
+  const RF0 = 182, RFH = 30;   /* reflejo del display en el vidrio, aplastado por la perspectiva */
+  const setText = txt => {
+    if (txt === ledKey) return; ledKey = txt;
+    for (let i = 0; i < 16; i++) { const ch = txt[i] || ' ', v = TT_SEG[ch.toUpperCase()] || 0, c = cell(v), ox = DIG_X + DW * i;
+      for (let y = 0; y < cellH; y++) bg.set(c.subarray(y * DW, y * DW + DW), (cellY0 + y) * W + ox); }
+    put(bgC, bg);
+    const t = black();
+    for (let k = 0; k < RFH; k++) { const sy = Math.round(DIG_Y + 28 - k * 28 / RFH), dy = RF0 + k, f = 0.22 * (1 - k / RFH);
+      for (let x = DIG_X - 6; x < DIG_X + DW * 16 + 6; x++) { const s = bg[sy * W + x], g = (s >> 8) & 255; if (g < 50) continue; addPx(t, dy * W + x, (s & 255) * f | 0, g * f | 0, ((s >> 16) & 255) * f | 0); } }
+    ledList = toList(t, RF0, RF0 + RFH);
+    if (!fgC._u32) { addBuf.set(lit); for (let k = 0; k < ledList.I.length; k++) { const i = ledList.I[k], v = ledList.V[k]; addPx(addBuf, i, v & 255, (v >> 8) & 255, (v >> 16) & 255); }
+      if (!addC) addC = document.createElement('canvas'), addC.width = W, addC.height = H; put(addC, addBuf); }
+  };
+  C.draw = (cx, vid, txt, blank) => {
+    setText(txt);
+    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
+    if (!vid && !(cx.canvas && cx.canvas._u32)) {   /* web con video de YouTube debajo: sólo el display y el mueble encima */
+      cx.clearRect(0, 0, W, H); cx.drawImage(bgC, PX0 - 2, PY0 - 2, PX1 - PX0 + 4, PY1 - PY0 + 4, PX0 - 2, PY0 - 2, PX1 - PX0 + 4, PY1 - PY0 + 4); cx.drawImage(fgC, 0, 0); return; }
+    cx.drawImage(bgC, 0, 0);
+    const vw = vid ? (vid.videoWidth || vid.width) : 0, vh = vid ? (vid.videoHeight || vid.height) : 0;
+    if (vid && !blank && vw && vh && vid.readyState >= 2 && !vid.seeking) {
+      const RW = Math.round(RH * vw / vh), dx = Math.round(W / 2 - RW / 2), dh = Math.round(RH * CROP);
+      cx.drawImage(vid, 0, 0, vw, vh * CROP, dx, RY0, RW, dh);
+      const key = RW + 'x' + dh; if (key !== shadeKey) { shadeKey = key; shadeLayer = mk(RW, dh, mkShade(RW, dh)); }
+      cx.drawImage(shadeLayer, dx, RY0);
+    }
+    if (cx.canvas && cx.canvas._u32) {   /* DLL: suma de luz sobre la lista de píxeles */
+      const D = cx.canvas._u32();
+      for (const L of [litList, ledList]) { const I = L.I, V = L.V;
+        for (let k = 0; k < I.length; k++) { const i = I[k], p = D[i], v = V[k];
+          const r = (p & 255) + (v & 255), g = ((p >> 8) & 255) + ((v >> 8) & 255), b = ((p >> 16) & 255) + ((v >> 16) & 255);
+          D[i] = (0xFF000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r)) >>> 0; } }
+    } else if (addC) { cx.globalCompositeOperation = 'lighter'; cx.drawImage(addC, 0, 0); cx.globalCompositeOperation = 'source-over'; }
+    cx.drawImage(fgC, 0, 0);
+  };
+  return C;
+}
 async function drvTimeTraveler(lib, set, env) {
   const rom = new Uint8Array(0x40000), ram = new Uint8Array(0x10000), eep = new Uint8Array(0x800);
   const rec = lib.find('tt061891.bin', 0xa3d44219, 'timetrv', null);
@@ -161,8 +288,9 @@ async function drvTimeTraveler(lib, set, env) {
   let saveCnt = 0;
   m.every(FIELD_US, () => { ld.field(); if (eepDirty && ++saveCnt % 120 === 0) { eepDirty = 0; try { localStorage.setItem('ddn.nv.timetrv', JSON.stringify(Array.from(eep))); } catch (e) {} } });
   const ledChar = c => c === 0x20 ? ' ' : String.fromCharCode(c < 0x20 ? c + 0x40 : c);
+  let cab = null;
   return {
-    name: set, fps: 29.97, ldp, m, res, ow: 320, oh: 240, ld,
+    name: set, fps: 29.97, ldp, m, res, ow: 640, oh: 480, ld,
     get marquee() { return Array.from(led, ledChar).join(''); },
     get score() { const m = /SCORE1?\s*(\d+)/.exec(Array.from(led, ledChar).join('')); if (m) lastScore = +m[1]; return lastScore; },
     get videoBlank() { return ld.video === false; },
@@ -176,6 +304,8 @@ async function drvTimeTraveler(lib, set, env) {
       }
     },
     draw(buf) { buf.fill(0); },
+    /* el canal compone el gabinete: escenario, holograma (el disco), piezas, display y reflejos */
+    drawCanvas(cx, vid) { if (!cab) cab = ttCabinet(640, 480); cab.draw(cx, vid, Array.from(led, ledChar).join(''), ld.video === false); },
     sample() { return dac ? 0.15 : -0.15; },
     _dbg() { return JSON.stringify({ T: T.map(t => [t.cnt, t.maxA, t.maxB, t.ctl.toString(16)]), PIC: { im: PIC.imask.toString(16), tc: PIC.tcucon.toString(16), is: PIC.inserv, rq: PIC.req, p: PIC.pend }, iff: cpu.c.iff }); },
     status() { return 'CS:IP ' + cpu.c.S[1].toString(16) + ':' + cpu.c.ip.toString(16) + ' · 80188 · LD-V4200'; }

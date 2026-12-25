@@ -32,6 +32,7 @@ def main():
     open(os.path.join(out, 'js', 'receptor.js'), 'w', encoding='utf8').write(code)
     shutil.copy(os.path.join(ROOT, 'web', 'fengari-web.js'), os.path.join(out, 'js', 'fengari-web.js'))
     for sub in os.listdir(os.path.join(ROOT, 'art')):
+        if not os.path.isdir(os.path.join(ROOT, 'art', sub)): continue
         shutil.copytree(os.path.join(ROOT, 'art', sub), os.path.join(out, 'data', 'art', sub))
     tags = []
     if os.path.isdir(a.roms):

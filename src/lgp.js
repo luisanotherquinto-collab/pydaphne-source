@@ -102,6 +102,11 @@ async function drvLGP(lib, set, env) {
   const m = new Machine();
   const ay = [0, 1, 2, 3].map(() => makeAY(1500000, env.sampleRate));
   const aev = [], aq = [], SR = env.sampleRate || 44100; let fieldT0 = 0;
+  /* el puerto B del segundo AY corta el amplificador de los AY: orden FE = $FF (callado, se oye el disco: jingles, clasificación,
+     parrilla) y orden FD = $0F (encendido, al arrancar).  El programa de sonido nunca apaga el motor, sólo lo corta aquí.
+     La conversión Cosmos Circuit no manda esas órdenes: ahí queda siempre encendido. */
+  let ay1reg = 0, amp = 0, gain = 0; const gstep = 1 / (0.004 * SR);
+  const ayPut = e => { if (e[1] === 1) { if (!e[2]) ay1reg = e[3] & 15; else if (ay1reg === 15) amp = !cc && (e[3] & 0xF0) ? 0 : 1; } if (e[2]) ay[e[1]].writeData(e[3]); else ay[e[1]].writeAddr(e[3]); };
   let cpu, scpu;
   const rd = a => {
     if (a < 0xA000) return prog[a];
@@ -169,7 +174,7 @@ async function drvLGP(lib, set, env) {
   const W = 256, H = 256;
   const G = {
     name: set, fps: 29.97, ldp, res, ow: W, oh: H, players: 1,
-    get videoBlank() { return false; },
+    get videoBlank() { return false; }, oram,
     runField() {
       /* volante con signo: centro 0, ±0x40 */
       const target = ana != null ? ana : keys.L ? 0x40 : keys.R ? -0x40 : 0;
@@ -181,10 +186,11 @@ async function drvLGP(lib, set, env) {
       const n = Math.round(SR * FIELD_US / 1e6); let j = 0;
       for (let i = 0; i < n; i++) {
         const t = i * 1e6 / SR;
-        while (j < aev.length && aev[j][0] <= t) { const e = aev[j++]; if (e[2]) ay[e[1]].writeData(e[3]); else ay[e[1]].writeAddr(e[3]); }
-        aq.push((ay[0].sample() + ay[1].sample() + ay[2].sample() + ay[3].sample()) * 0.3);
+        while (j < aev.length && aev[j][0] <= t) ayPut(aev[j++]);
+        gain += Math.max(-gstep, Math.min(gstep, amp - gain));
+        aq.push(gain * (ay[0].sample() + ay[1].sample() + ay[2].sample() + ay[3].sample()) * 0.3);
       }
-      while (j < aev.length) { const e = aev[j++]; if (e[2]) ay[e[1]].writeData(e[3]); else ay[e[1]].writeAddr(e[3]); }
+      while (j < aev.length) ayPut(aev[j++]);
       aev.length = 0; if (aq.length > SR) aq.splice(0, aq.length - SR);
     },
     /* juego libre: DSWC bit 0 (1 = libre; por defecto apagado para ver el attract con créditos) */
@@ -203,12 +209,16 @@ async function drvLGP(lib, set, env) {
     },
     draw(buf) {
       buf.fill(0);
-      /* objetos (detrás de los tiles): 4 celdas → 64×64, zoom aproximado (tablas A02-39/40 pendientes) */
+      /* objetos (detrás de los tiles): 4 celdas → 64×64, con zoom (A02-39/40 son los sumadores de dirección y espejo) */
       for (let n = 7; n >= 0; n--) {
         const o = n * 8, at = oram[o + 3]; if ((at & 3) === 3 || oram[o + 1] >= 0xF0) continue;
-        const scale = 1 - (oram[o + 2] & 0x3F) / 64, size = Math.max(1, Math.round(64 * scale)), x0 = (at & 1) ? oram[o] - 256 : oram[o];
+        const scale = 1 - (oram[o + 2] & 0x3F) / 64, size = Math.max(1, Math.round(64 * scale));
+        /* el objeto se achica hacia el centro de su base: X,Y es la caja de 64×64 completa y las llantas quedan siempre en el
+           último renglón.  Medido con la lista de objetos: los carriles convergen en el punto de fuga del disco (x 140) y la
+           línea de las llantas en el horizonte.  Antes se achicaba hacia arriba a la izquierda y los rivales salían volando. */
+        const x0 = ((at & 1) ? oram[o] - 256 : oram[o]) + ((64 - size) >> 1), y0 = oram[o + 1] + 64 - size;
         for (let yy = 0; yy < size; yy++) {
-          const sy = (oram[o + 1] + yy) & 0xFF; if (sy < 8 || sy > 247) continue;
+          const sy = (y0 + yy) & 0xFF; if (sy < 8 || sy > 247) continue;
           const srcy = Math.min(63, (yy / scale) | 0), q0 = (srcy >> 5) * 2, cy = srcy & 31;
           for (let xx = 0; xx < size; xx++) {
             const sx = x0 + xx; if (sx < 0 || sx > 255) continue;

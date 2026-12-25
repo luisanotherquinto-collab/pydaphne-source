@@ -104,7 +104,10 @@ async function drvZangus(lib, set, env) {
       }
     },
     draw(buf) {
-      buf.fill((typeof S !== 'undefined' && S.video && S.video.has) ? 0 : ((M.ovl & 0x80) ? rgba(0, 0, 255) : rgba(0, 0, 0)));
+      /* con disco el fondo queda transparente para que se vea el video; sin disco, azul/negro como la placa.
+         En la web lo dice el receptor (S.video.has); en la DLL, el host avisa con env.ld al arrancar. */
+      const hasLD = (typeof S !== 'undefined' && S.video) ? !!S.video.has : !!env.ld;
+      buf.fill(hasLD ? 0 : ((M.ovl & 0x80) ? rgba(0, 0, 255) : rgba(0, 0, 0)));
       for (let i = 0; i < 1024; i++) {
         const code = tileRam[i]; if (!code) continue;
         const col = attrRam[i] & 15, y0 = (i >> 5) * 8, x0 = (i & 31) * 8, tb = code * 64;
@@ -122,3 +125,106 @@ async function drvZangus(lib, set, env) {
   };
 }
 DRIVERS.zangus = drvZangus;
+
+/* ==== gal3.js (núcleo nuevo) ==== */
+'use strict';
+/* ==========================================================================
+ *  Galaxian³ Theater 6 — Project Dragoon (gal3) y Attack of the Zolgear
+ *  (gal3zlgr) con el núcleo nuevo de Luis (data/gal3_core.js → G3NEW):
+ *  68020×2 + 68000×3 en JS, las 2 placas DSP (TMS320C25×4) en WebAssembly,
+ *  C355, C140 + psndac, enlaces C139 y el LD-V8000 en HLE.
+ *  6 artilleros: ratón/táctil y flechas = artillero 1, cada mando = un asiento.
+ *  Monedas y START van a la PSN 0 (como en la cabina).
+ * ========================================================================== */
+async function drvGal3(lib, set, env) {
+  const NEW = globalThis.G3NEW;
+  if (!NEW) throw new Error('Falta data/gal3_core.js (núcleo nuevo de Galaxian³)');
+  set = set || 'gal3';
+  const res = { missing: [], loaded: [] };
+  const files = {};
+  for (const s of [set, 'namcoc67']) {
+    const recs = lib.sets[s] || [];
+    if (!recs.length) res.missing.push(s + '.zip');
+    for (const r of recs) { files[r.name.toLowerCase()] = await lib.get(r); res.loaded.push(r.name); }
+  }
+  const b64 = atob(NEW.wasmB64), wasm = new Uint8Array(b64.length); for (let i = 0; i < b64.length; i++) wasm[i] = b64.charCodeAt(i);
+  const dsp = await NEW.DSPWasm.instantiate(wasm);
+  const g = new NEW.Gal3(files, set, { dspWasm: dsp });
+  g.hleInputs = true; g.audioRate = env.sampleRate || 48000;
+  const ldp = new LDP(29.97);
+  const L = g.ld[0];                    // las dos pantallas vienen en el mismo disco panorámico (LD2 = LD1 + 27000)
+  const W = 992, H = 480;
+  const P = [...Array(6)].map(() => ({ x: 0.5, y: 0.5, fire: false, b2: false, vx: 0, vy: 0, abs: null }));
+  let booting = true, lastSmp = 0;
+
+  const step = () => {
+    for (let i = 0; i < 6; i++) {
+      const p = P[i];
+      if (p.abs && !p.vx && !p.vy) { g.aim(i, p.abs[0], p.abs[1], p.fire, p.b2); continue; }   // ratón: la mira va al cursor
+      if (p.abs) { p.abs = null; }
+      p.x = Math.max(0, Math.min(1, p.x + p.vx)); p.y = Math.max(0, Math.min(1, p.y + p.vy));
+      g.gun(i, p.x, p.y, p.fire, p.b2);
+    }
+    g.runFrame();
+    if (booting && (L.mode === 'play' || g.frameNo > 2400)) booting = false;
+  };
+  /* el disco del receptor sigue al LD-V8000 del núcleo */
+  const syncLd = () => {
+    ldp.frame = Math.max(1, L.frame); ldp.frac = L.mode === 'play' ? L.acc : 0;
+    ldp.status = L.mode === 'play' ? LDP_PLAYING : L.mode === 'search' ? LDP_SEARCHING : L.mode === 'stop' ? LDP_STOPPED : LDP_PAUSED;
+    ldp.target = L.mode === 'search' ? Math.max(1, L.target) : ldp.frame;
+    ldp.audio1 = !!(L.audio & 1); ldp.audio2 = !!(L.audio & 2);
+    const last = L.log[L.log.length - 1]; if (last !== undefined && last !== syncLd.last) { syncLd.last = last; ldp.note(last); }
+  };
+  const G = {
+    name: set, fps: 29.97, ldp, res, ow: W, oh: H, wide: true, players: 6, analog: true,
+    core: g,
+    get videoBlank() { return L.video === 0; },
+    get booting() { return booting; },
+    runField() {
+      if (booting) { const t0 = performance.now(); do step(); while (booting && performance.now() - t0 < 25); }
+      else step();
+      syncLd();
+    },
+    /* ratón/táctil: artillero 1 con coordenadas del overlay */
+    analog(x, y) { P[0].abs = [x, y]; },
+    input(sw, d) {
+      const p = P[0], v = !!d;
+      switch (sw) {
+        case SW.BUTTON1: p.fire = v; break; case SW.BUTTON2: p.b2 = v; break;
+        case SW.LEFT: p.vx = d ? -0.012 : 0; break; case SW.RIGHT: p.vx = d ? 0.012 : 0; break;
+        case SW.UP: p.vy = d ? -0.018 : 0; break; case SW.DOWN: p.vy = d ? 0.018 : 0; break;
+        case SW.COIN1: case SW.COIN2: if (d) g.coin(sw === SW.COIN1 ? 0 : 1); break;
+        case SW.START1: case SW.START2: if (d) g.start(0); break;
+      }
+    },
+    /* mandos: cada asiento tiene su mira (palanca/cruceta), A dispara, B arma 2, Select moneda, Start inicio */
+    gamepad(seat, gp, prev) {
+      const p = P[seat]; if (!p) return;
+      let ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+      const bt = n => !!(gp.buttons[n] && (gp.buttons[n].pressed || gp.buttons[n].value > 0.4));
+      if (bt(14)) ax = -1; if (bt(15)) ax = 1; if (bt(12)) ay = -1; if (bt(13)) ay = 1;
+      if (Math.abs(ax) < 0.15) ax = 0; if (Math.abs(ay) < 0.15) ay = 0;
+      p.vx = ax * Math.abs(ax) * 0.014; p.vy = ay * Math.abs(ay) * 0.02;
+      p.fire = bt(0) || bt(7) || bt(5); p.b2 = bt(1) || bt(6) || bt(4);
+      if (bt(8) && !(prev && prev[8])) g.coin(0);
+      if (bt(9) && !(prev && prev[9])) g.start(0);
+    },
+    draw(buf) {
+      for (let s = 0; s < 2; s++) {
+        const o = g.render(s, G['scr' + s] || (G['scr' + s] = new Uint32Array(496 * 480)));
+        for (let y = 0; y < 480; y++) buf.set(o.subarray(y * 496, y * 496 + 496), y * W + s * 496);
+      }
+    },
+    /* audio del núcleo (C140 ×3 + psndac de las PSN), en mono para el receptor */
+    sample() {
+      const B = g.audioBuf, BN = B.length >> 1;
+      if (g.audioW - g.audioR > 0) { const r = g.audioR % BN; lastSmp = (B[r * 2] + B[r * 2 + 1]) * 0.5; g.audioR++; }
+      else lastSmp *= 0.995;
+      return lastSmp;
+    },
+    status() { return (booting ? 'arrancando (turbo) · ' : '') + 'frame ' + g.frameNo + ' · LD ' + (L.log[L.log.length - 1] || '') + ' ' + L.mode + ' ' + L.frame; }
+  };
+  return G;
+}
+DRIVERS.gal3 = drvGal3;

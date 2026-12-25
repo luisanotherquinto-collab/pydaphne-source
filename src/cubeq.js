@@ -62,7 +62,7 @@ class CQSound {
         if (!this.prevIpwrt) this.sram[ad] = this.ramwlatch; else this.dinlatch = this.sram[ad];
       }
       if (latch === 0) this.platch = ((t & 3) << 9) | ((this.y >> 6) & 0x1FF);
-      else if (latch === 1) this.dacW((this.y & 0xFFF0) | ((this.adrcntr >> 3) & 15));
+      else if (latch === 1) this.dacW((this.y & 0xFFF0) | ((this.adrcntr >> 3) & 15), this.total + k);
       else if (latch === 2) { this.adrcntr = this.y & 0x7F; this.adrlatch = this.y & 0x780; }
       let j = false;
       switch (jmp) { case 0: j = true; break; case 2: j = !(this.f & 0x8000); break; case 3: j = !!(this.f & 0x8000); break;
@@ -306,12 +306,15 @@ async function drvCubeQuest(lib, set, env) {
     const rec = lib.find('laser_player_interface_d8748_a308.bin', 0xeed3e728, 'simutrek', 'simutrek');
     if (rec) st = new SimutrekLD(m, await lib.get(rec), ldp); else missing.push('laser_player_interface_d8748_a308.bin');
   }
-  const dac = new Float32Array(16);
+  const dac = new Float64Array(16), sndL = new SndRing(env.sampleRate), sndR = new SndRing(env.sampleRate), boxL = new StepBox(5000000, sndL), boxR = new StepBox(5000000, sndR);
   const [rh, rl] = split(words.rotate_cpu), [lh, ll] = split(words.line_cpu), [sh, sl] = split(words.sound_cpu);
   let line;
   const rot = new CQRotate(rh, rl, (a, v) => { line.sram[a & 0xFFF] = v; });
   line = new CQLine(lh, ll, () => rot.linedata);
-  const snd = new CQSound(sh, sl, sndData, v => { const val = ((v >> 4) ^ 0x800) & 0xFFF; dac[((v & 1) << 3) | ((v >> 1) & 7)] = (val - 0x800) / 2048; });
+  const snd = new CQSound(sh, sl, sndData, (v, t) => {
+    /* AD7521 de 12 bits repartido en 16 canales (8 izq. con d0=1, 8 der.); MAME mezcla cada uno a 0.125 */
+    const c = v & 15, x = ((((v >> 4) ^ 0x800) & 0xFFF) - 0x800) / 2048; (v & 1 ? boxL : boxR).add(t, x - dac[c]); dac[c] = x;
+  });
   const pal = new Uint16Array(256), nvram = new Uint8Array(0x1000), wram = new Uint8Array(0x1000);
   try { const s = localStorage.getItem('ddn.nv.' + set); if (s) nvram.set(JSON.parse(s)); } catch (e) {}
   let ioLatch = 0, resetLatch = 0, field = 0, buttons = 0xFFFF, trackX = 0, trackY = 0, lastSave = 0;
@@ -382,7 +385,7 @@ async function drvCubeQuest(lib, set, env) {
   return {
     name: set, fps: 29.97, ldp, m, res: { missing, loaded: Object.keys(got) }, ow: W, oh: H - 8, st,
     get videoBlank() { return !!st && !videoOn; },
-    runField() { this.tick(); m.runUs(FIELD_US); },
+    runField() { this.tick(); m.runUs(FIELD_US); const t = snd.cycles(); boxL.to(t); boxR.to(t); },
     input(sw, d) {
       const bb = bit => { buttons = d ? buttons & ~bit : buttons | bit; };
       switch (sw) {
@@ -411,7 +414,8 @@ async function drvCubeQuest(lib, set, env) {
         }
       }
     },
-    sample() { let s = 0; for (let i = 0; i < 16; i++) s += dac[i]; return s / 6; },
+    /* mono = promedio de los dos lados; ×2 porque el receptor baja todo a la mitad y el disco va a 1.0 */
+    sample() { const l = sndL.next() * 0.25, r = sndR.next() * 0.25; this.right = r; this.left = l; return (l + r) * 0.5; }, stereo: true, left: 0, right: 0,
     dbg() { const pc6 = cpu68.pc; let nzd = 0; for (const v of rot.dram) if (v) nzd++; let nzs = 0; for (const v of line.sram) if (v) nzs++; let np = 0; for (const v of line.ptr) np += v; return { acks, a7: (cpu68.a[7] >>> 0).toString(16), nzd, nzs, np, fe16: (wram[0xE16 - 0] << 8) | wram[0xE17], st: (wram[0x30A] << 8) | wram[0x30B], resetLatch, irqPending, rotHeld: rot.held, rotTotal: rot.total, pal0: pal[0], ptr: Array.from(line.ptr.slice(0, 16)), sr: cpu68.sr.toString(16) }; },
     status() { return 'PC ' + cpu68.pc.toString(16).padStart(6, '0') + ' · rot ' + rot.pc.toString(16) + ' · lin ' + line.pc[0].toString(16) + ' · snd ' + snd.pc.toString(16) + (st ? ' · Simutrek 8748 ' + st.cpu.pc.toString(16) : ' · sin LD'); }
   };

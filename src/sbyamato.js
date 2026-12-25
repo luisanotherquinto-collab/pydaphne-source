@@ -3471,9 +3471,9 @@ function SBYVideo(tilesA, tilesB){
   const V={layers:{tm0:true,tm1:true}};
   function decB(planes){ const t=new Uint8Array(2048*64);
     for(let n=0;n<2048;n++) for(let y=0;y<8;y++) for(let k=0;k<4;k++){ const b=planes[k][n*8+y]; for(let x=0;x<8;x++) if(b&(0x80>>x)) t[n*64+y*8+x]|=1<<k; } return t; }
-  function decA(r9,r10,r11,r12){ const t=new Uint8Array(4096*64);
-    for(let n=0;n<4096;n++){ const lo=n<2048?r9:r10, hi=n<2048?r11:r12, m=n&2047;
-      for(let y=0;y<8;y++){ const b0=lo[m*8+y], b1=hi[m*8+y]; for(let x=0;x<8;x++){ const msk=0x80>>x; t[n*64+y*8+x]=((b0&msk)?1:0)|((b1&msk)?2:0); } } }
+  // text layer: 2048 tiles 8x8 4bpp, planes A44-09 (b0), A44-10 (b1), A44-11 (b2), A44-12 (b3)
+  function decA(r9,r10,r11,r12){ const t=new Uint8Array(2048*64), P=[r9,r10,r11,r12];
+    for(let n=0;n<2048;n++) for(let y=0;y<8;y++) for(let k=0;k<4;k++){ const b=P[k][n*8+y]; for(let x=0;x<8;x++) if(b&(0x80>>x)) t[n*64+y*8+x]|=1<<k; }
     return t; }
   const A=decA(tilesA[0],tilesA[1],tilesA[2],tilesA[3]), B=decB(tilesB); V.A=A; V.B=B;
   const pal32=new Uint32Array(0x400);
@@ -3482,23 +3482,27 @@ function SBYVideo(tilesA, tilesB){
     const base0=V.textPage*1024;
     for(let ty=0;ty<30;ty++) for(let tx=0;tx<32;tx++){
       const w=tm[base0+ty*32+tx]; if(!w) continue;
-      let T,base,col;
-      // text layer = 2bpp tiles from A44-09..12: bit15 selects the ROM pair, palette = (w>>11)&15 (x4)
-      T=A; base=(((w&0x8000)?0x800:0)|(w&0x7FF))*64; col=((w>>12)&7)*4;
+      // palette bank = w>>12 (4 bits): colour = bank*16 + pen (bank 8-15 used by score, ship icon, kana); tile = w&7FF, bit11 always set
+      const T=A, base=(w&0x7FF)*64, col=(w>>12)*16;
       for(let y=0;y<8;y++){ const row=(ty*8+y)*256+tx*8; for(let x=0;x<8;x++){ const v=T[base+y*8+x]; if(v) out[row+x]=pal32[col+v]; } }
     } }
+  // sprites: each one shows a 64x64 block (8x8 tiles) shrunk to (h+1)*2 x (w+1)*2 pixels
+  //   r0 = b7 enable | b2-6 height h | b1 flip Y | b0 Y bit8 ; r6 = b2-7 width w | b1 flip X | b0 X bit8
+  //   (the lock-on triangles are 8x8 copies of the 64x64 triangle blocks 8 and 9; the sight is a full 64x64 block)
   function drawSprites(m,out){
     const spr=m.mem.spr, blk=m.mem.vramA[2];
     for(let i=127;i>=0;i--){
       const r=(k)=>spr[i*16+k]&0xFF;
       const r0=r(0); if(!(r0&0x80)) continue;
-      const y=((r0&1)<<8)|r(1), x=((r(6)&1)<<8)|r(7), b=r(5)&31;
-      for(let ty=0;ty<8;ty++) for(let tx=0;tx<8;tx++){
-        const w=blk[b*64+ty*8+tx]; if(!w) continue;
-        const base=(w&0x7FF)*64, col=0x200+((w>>12)&15)*16;
-        for(let yy=0;yy<8;yy++){ const Y=y+ty*8+yy; if(Y<0||Y>=240) continue;
-          for(let xx=0;xx<8;xx++){ const X=x+tx*8+xx; if(X<0||X>=256) continue; const v=B[base+yy*8+xx]; if(v) out[Y*256+X]=pal32[(col+v)&0x3FF]; } }
-      }
+      const r6=r(6), y=((r0&1)<<8)|r(1), x=((r6&1)<<8)|r(7), b=r(5)&31;
+      if(!x&&!y) continue;                                   // parked sprites (lock markers not in use)
+      const H=(((r0>>2)&31)+1)*2, W=(((r6>>2)&63)+1)*2, fy=r0&2, fx=r6&2;
+      for(let oy=0;oy<H;oy++){ const Y=y+oy; if(Y<0||Y>=240) continue;
+        let sy=(oy*64/H)|0; if(fy) sy=63-sy; const ty=sy>>3, yy=sy&7;
+        for(let ox=0;ox<W;ox++){ const X=(x+ox)&511; if(X>=256) continue;
+          let sx=(ox*64/W)|0; if(fx) sx=63-sx;
+          const w=blk[b*64+ty*8+(sx>>3)]; if(!w) continue;
+          const v=B[(w&0x7FF)*64+yy*8+(sx&7)]; if(v) out[Y*256+X]=pal32[(0x200+((w>>12)&15)*16+v)&0x3FF]; } }
     } }
   V.render=function(m,out){
     const p=m.mem.pal;
@@ -3516,7 +3520,7 @@ function SBYSound(Z80, z80rom, ymBytes, rate){
   const S={rate, cmdlog:[], regs:{}};
   const wasi={fd_close:()=>0,fd_seek:()=>0,fd_write:()=>0,proc_exit:()=>{}};
   const Y=new WebAssembly.Instance(new WebAssembly.Module(ymBytes),{wasi_snapshot_preview1:wasi}).exports;
-  Y.yinit(3000000, rate); S.Y=Y;
+  Y.yinit(4000000, rate); S.Y=Y;   // YM2203 a 4 MHz
   const rom=z80rom, ram=new Uint8Array(0x800);
   let latch=0, reply=0, replyFull=false, cmdFull=false, dac=0x80;
   const dacEv=[];   // [cycle, value] within current slice

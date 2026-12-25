@@ -1,6 +1,7 @@
 /* ==========================================================================
  *  MACH 3 / Us vs. Them / Cobra Command (Mylstar/Gottlieb) — portado de
  *  hypseus-singe/src/game/mach3.cpp: 8088 + 2× 6502 + 2× AY + DAC + PR-8210.
+ *  El sonido (snd_r2.js) es la placa Gottlieb rev. 2 de MAME, con la voz SP0250.
  * ========================================================================== */
 'use strict';
 const MACH3_SETS = { mach3: { dips: 0x4C, target: 1 }, uvt: { dips: 0x00 }, cobram3: { dips: 0x07 } };
@@ -11,13 +12,11 @@ async function drvMach3(lib, set, env) {
   const res = await lib.loadSet(set, ROMDEFS[set], { m_cpumem: mem, m_cpumem2: m2, m_cpumem3: m3, sprite: spr, character: chr, targetdata: target || new Uint8Array(1) });
   const m = new Machine(), ldp = new LDP(29.97), pr = new PR8210(ldp);
   let dips = v.dips, svc = 0x21, ctl = 0x00, decSel = 1, sigLoss = 0, audioReady = 0, curTarget = 0, tOff = 0, prevFrame = 0xFFFF, prevCmd = 0, ldVideo = false;
-  const q1 = [], q2 = []; let snd2NmiOn = false, last4000 = 0, psgLatch = 0, sc1 = 0, sc2 = 0, dacVal = 0;
-  const ay1 = makeAY(2000000, env.sampleRate), ay2 = makeAY(2000000, env.sampleRate);
   const pal = new Uint32Array(16);
   const w4 = (x) => 0x10 * (x & 1) + 0x21 * ((x >> 1) & 1) + 0x47 * ((x >> 2) & 1) + 0x87 * ((x >> 3) & 1);
   const calcPal = () => { for (let i = 0; i < 16; i++) { const a = mem[0x5000 + i * 2], b = mem[0x5001 + i * 2]; pal[i] = rgba(w4(b & 15), w4(a >> 4), w4(a & 15)); } };
   const frame = () => pr.currentFrame() || ldp.curFrame;
-  let c1, c2, x86;
+  let x86;
   const r8 = a => {
     a &= 0xFFFF;
     switch (a) {
@@ -37,32 +36,17 @@ async function drvMach3(lib, set, env) {
     if (a >= 0x5000 && a < 0x5020) { mem[a] = val; calcPal(); return; }
     switch (a) {
       case 0x5800: mem[a] = val; return;
-      case 0x5802: q1.push(val & 0x3F); c1.irq(true); if (val) { q2.push(val & 0x3F); c2.irq(true); } mem[a] = val; return;
+      case 0x5802: snd.write(val); mem[a] = val; return;
       case 0x5803: ldVideo = (val & 8) === 8; mem[a] = val; return;
       case 0x5805: { pr.command(val << 2); if (((val << 2 & 0x7C) >> 2) === 0x1A) sigLoss = 60;
         if (v.target && val === 0x24 && prevCmd !== 0x24 && frame() > 53 * 44) { audioReady = 1; tOff = 0; } prevCmd = val; return; }
       case 0x5806: decSel = val & 1; return;
     }
   };
-  x86 = m.addCPU(X86CPU({ r8, w8, in: () => 0, out: () => {} }), 5000000);
-  c1 = m.addCPU(M6502CPU(a => { if (a === 0x8000) return q1.length ? q1.shift() : 0; return m2[a]; }, (a, val) => { if (a === 0x4001) dacVal = (val - 128) / 128; else if (a < 0x4000) m2[a] = val; }), 1000000);
-  c2 = m.addCPU(M6502CPU(a => { if (a === 0x6000) return 0xC0; if (a === 0xA800) return q2.length ? q2.shift() : 0; return m3[a]; }, (a, val) => {
-    switch (a) {
-      case 0x2000: case 0x4000:
-        snd2NmiOn = !!(val & 1);
-        if ((last4000 & 4) && !(val & 4)) {
-          if (val & 8) { if (val & 0x10) sc1 = psgLatch; else { ay1.writeAddr(sc1); ay1.writeData(psgLatch); } }
-          else { if (val & 0x10) sc2 = psgLatch; else { ay2.writeAddr(sc2); ay2.writeData(psgLatch); } }
-        }
-        last4000 = val & 0x44; break;
-      case 0x8000: psgLatch = val; break;
-      case 0xA000: nmiTimer.period = 1e6 / (250000 / 256 / (256 - val || 1)); break;
-      case 0xB000: c1.nmi(); break;
-    }
-    if (a < 0x2000) m3[a] = val;
-  }), 1000000);
-  c1.c.autoAck = true; c2.c.autoAck = true;
-  x86.reset(); c1.reset(); c2.reset();
+  x86 = m.addCPU(X86CPU({ is8088: true, r8, w8, in: () => 0, out: () => {} }), 5000000);
+  if (set === 'cobram3') for (const [n, c, to, off] of [['m3drom1.bin', 0xa6e29212, m2, 0xF000], ['bh04', 0xc3f61bc9, m3, 0xE000]]) { const r = lib.find(n, c, set, 'mach3'); if (r) to.set(await lib.get(r), off); }
+  const snd = new GottliebR2(m, x86, m2, m3, env.sampleRate, set === 'cobram3');
+  x86.reset();
   m.every(FIELD_US, () => {
     ldp.field(); if (sigLoss > 0) sigLoss--;
     x86.nmi();
@@ -73,7 +57,6 @@ async function drvMach3(lib, set, env) {
       prevFrame = f;
     }
   });
-  const nmiTimer = m.every(1000, () => { if (snd2NmiOn) c2.nmi(); });
   const W = 256, H = 240, ov = new Uint8Array(W * H);
   const chars = () => {
     for (let cx = 0; cx < 32; cx++) for (let cy = 0; cy < 30; cy++) {
@@ -102,7 +85,7 @@ async function drvMach3(lib, set, env) {
   return {
     name: set, fps: 29.97, ldp, m, res, ow: W, oh: H,
     get videoBlank() { return !ldVideo; },
-    runField() { m.runUs(FIELD_US); },
+    runField() { m.runUs(FIELD_US); snd.endField(); },
     input(sw, d) {
       const cb = bit => { ctl = d ? ctl | bit : ctl & ~bit; }, sb = bit => { svc = d ? svc | bit : svc & ~bit; };
       switch (sw) {
@@ -117,7 +100,7 @@ async function drvMach3(lib, set, env) {
       if (mem[0x5803] & 4) { if (mem[0x5803] & 1) { sprites(); chars(); } else { chars(); sprites(); } }
       for (let i = 0; i < W * H; i++) { const p = ov[i]; buf[i] = p ? pal[p] : (ldVideo ? 0 : pal[0] | 0xFF000000); }
     },
-    sample() { return (ay1.sample() + ay2.sample()) * 0.4 + dacVal * 0.3; },
+    snd, sample() { return snd.sample(); },
     status() { return 'CS:IP ' + x86.c.S[1].toString(16) + ':' + x86.c.ip.toString(16) + ' · PR-8210 · 8088'; }
   };
 }

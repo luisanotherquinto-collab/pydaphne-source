@@ -70,7 +70,8 @@ async function drvCasinoStrip(lib, set, env) {
     if (++fcount % 600 === 0) { try { localStorage.setItem('ddn.nv.' + set, JSON.stringify(Array.from(mem.subarray(0x4800, 0x4900)))); } catch (e) {} }
   });
   const W = 320, H = 240;   /* MAME: 320 visibles de los 64 tiles por fila */
-  return {
+  const held = {};
+  const G = {
     name: set, fps: 29.97, ldp, m, res, ow: W, oh: H, ldLog, io,
     /* Q W E R T = descartes 1-5, S = select (tienen prioridad sobre los atajos del receptor) */
     keymap: { KeyQ: SW.DISCARD1, KeyW: SW.DISCARD2, KeyE: SW.DISCARD3, KeyR: SW.DISCARD4, KeyT: SW.DISCARD5,
@@ -80,6 +81,7 @@ async function drvCasinoStrip(lib, set, env) {
     runField() { m.runUs(FIELD_US); },
     input(sw, d) {
       if (typeof cabinetLamp === 'function') cabinetLamp(sw, d);
+      held[sw] = d;
       const b = (i, bit) => { IN[i] = d ? IN[i] & ~bit : IN[i] | bit; };
       switch (sw) {
         case SW.COIN1: coin = d ? coin | 1 : coin & ~1; break;
@@ -113,5 +115,34 @@ async function drvCasinoStrip(lib, set, env) {
     sample() { return ay.sample(); },
     status() { return 'PC ' + cpu.pc.toString(16).padStart(4, '0') + ' · 8085 · ' + (pioneer ? 'Pioneer LD' : 'Sony LD'); }
   };
+  /* Gabinete de dos monitores en la DLL (GM8). El receptor web arma el mueble con su DOM (CABINETS.casino); la DLL
+     no tiene DOM, así que antes ponía los naipes y la tabla de Top Players encima del video de la chica. Si en la
+     carpeta del juego está csx_cabinet.zip (el arte de data/art/casino recompuesto en 1280×720: monitor del
+     laserdisc a la izquierda, monitor de la placa y panel a la derecha), el canal compone el mueble: el disco en
+     el monitor de arriba, la placa en el de abajo y los botones del panel encendidos mientras se aprietan. */
+  const cabRecs = typeof document === 'undefined' ? lib.sets['csx_cabinet'] : null;
+  if (cabRecs) {
+    const ent = n => cabRecs.find(r => r.name === n);
+    const rGeo = ent('cab_geo.json'), rBg = ent('cab_bg.rgba');
+    if (rGeo && rBg) {
+      const txt = await lib.get(rGeo); let js = ''; for (let i = 0; i < txt.length; i++) js += String.fromCharCode(txt[i]);
+      const geo = JSON.parse(js);
+      const img = (u8, w, h, opaque) => ({ width: w, height: h, u32: new Uint32Array(u8.slice(0, w * h * 4).buffer), _opaque: !!opaque });
+      const bg = img(await lib.get(rBg), geo.w, geo.h);
+      const lamps = {};
+      for (const k of ['D', 'Se', 'St', 'Dr', 'Pl']) { const r = ent(k.toLowerCase() + '1.rgba'); if (r) lamps[k] = img(await lib.get(r), geo.bsz, geo.bsz); }
+      const board = { width: W, height: H, u32: new Uint32Array(W * H), _opaque: true };
+      G.ow = geo.w; G.oh = geo.h; G.wide = 1; G.cabinet = 'casino';
+      G.drawCanvas = (cx, vid) => {
+        cx.fillRect(0, 0, geo.w, geo.h, 0xFF000000);
+        const t = geo.top, b = geo.bot;
+        if (vid && vid.readyState >= 2) cx.drawImage(vid, t[0], t[1], t[2], t[3]);
+        G.draw(board.u32); cx.drawImage(board, b[0], b[1], b[2], b[3]);
+        cx.drawImage(bg, 0, 0);
+        for (const [k, sw, x, y] of geo.btn) if (held[SW[sw]] && lamps[k]) cx.drawImage(lamps[k], x, y);
+      };
+    }
+  }
+  return G;
 }
 DRIVERS.casinostrip = drvCasinoStrip;

@@ -22,6 +22,7 @@ async function drvGolfTrainer(lib, set, env) {
   try { const s = localStorage.getItem('ddn.nv.golftrnr'); if (s) nv.set(JSON.parse(s)); } catch (e) {}
   const m = new Machine(), ldp = new LDP(29.97), vp = new VP931(ldp);
   ldp.squelchSearch = true;
+  if (set === 'bsgalacr') vp.bcdHi = true;   /* el programa restaurado lee el dígito de decenas de millar con AND #$0F */
   { const ex = vp.exec.bind(vp); vp.exec = c => { const hi = c[0] & 0xF0; if ((hi === 0xF0 || hi === 0xD0) && (c[0] & 15) > 3) c = [hi | (c[0] & 3), c[1], c[2]];   /* disco de 32578 cuadros: el bit 2 del primer dígito no es parte del número */
       ex(c); if (ldp.status === LDP_SEARCHING) { ldp.frame = ldp.target; ldp.frac = 0; if (vp.playAfter) { ldp.status = LDP_PLAYING; ldp.speedNum = ldp.speedDen = 1; vp.playAfter = false; } else ldp.status = LDP_PAUSED; } }; }   /* búsqueda instantánea: el attract salta a un cuadro distinto en cada campo */   /* el attract encadena búsquedas: el 22VP931 tiene que ser rápido */
   const pk = [0, 1, 2, 3].map(() => makePOKEY(12096000 / 8, env.sampleRate));

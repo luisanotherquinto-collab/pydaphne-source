@@ -1,0 +1,6 @@
+/* Battlestar Galactica (Atari, laserdisc cancelado, hardware de Firefox): de las ROMs reales del prototipo
+   (código incompleto) a juego terminado — romset restaurada bsgalacr de Luis sobre la placa de Firefox
+   (6809 + 6502 · 4×POKEY · 22VP931). Las posiciones de las ROM son las de Firefox. */
+FIREFOX_ROMS.bsgalacr = [["bsgr.115", null, "sprites", "0x28000", 16384, "0x10397844"], ["bsgr.116", null, "sprites", "0x20000", 16384, "0x5e988a58"], ["bsgr.117", null, "sprites", "0x18000", 16384, "0x4d2f5562"], ["bsgr.118", null, "sprites", "0x10000", 16384, "0xab54d286"], ["bsgr.119", null, "sprites", "0x2c000", 16384, "0xab54d286"], ["bsgr.120", null, "sprites", "0x24000", 16384, "0xab54d286"], ["bsgr.121", null, "sprites", "0x1c000", 16384, "0xab54d286"], ["bsgr.122", null, "sprites", "0x14000", 16384, "0xab54d286"], ["bsgr.123", null, "sprites", "0x0c000", 16384, "0xab54d286"], ["bsgr.124", null, "sprites", "0x08000", 16384, "0xab54d286"], ["bsgr.125", null, "tiles", "0x0000", 8192, "0xea357b8d"], ["bsgr.209", null, "maincpu", "0x04000", 16384, "0x02584059"], ["bsgr.210", null, "maincpu", "0x08000", 16384, "0x690b37d3"], ["bsgr.211", null, "maincpu", "0x0c000", 16384, "0x051a8f5a"], ["bsgr.214", null, "audiocpu", "0x0c000", 16384, "0x52c50c27"]];
+
+;

@@ -6,20 +6,52 @@
  *  por el 8253 y EEPROM 93C46/9536 serie para los ajustes.
  * ========================================================================== */
 'use strict';
-const LDP_FONT = (() => {
-  const g = {}, d = {
-    ' ': '00000000000000', '0': '0e11131519110e', '1': '040c040404040e', '2': '0e11010204081f', '3': '1f020402010110e'.slice(0, 14), '4': '02060a121f0202',
-    '5': '1f101e0101110e', '6': '0608101e11110e', '7': '1f010204080808', '8': '0e11110e11110e', '9': '0e11110f01020c', 'A': '0e11111f111111',
-    'B': '1e11111e11111e', 'C': '0e11101010110e', 'D': '1c12111111121c', 'E': '1f10101e10101f', 'F': '1f10101e101010', 'G': '0e11101713110f',
-    'H': '1111111f111111', 'I': '0e04040404040e', 'J': '07020202021208', 'K': '11121418141211', 'L': '1010101010101f', 'M': '111b1515111111',
-    'N': '11111915131111', 'O': '0e11111111110e', 'P': '1e11111e101010', 'Q': '0e11111115120d', 'R': '1e11111e141211', 'S': '0f10100e01011e',
-    'T': '1f040404040404', 'U': '1111111111110e', 'V': '11111111110a04', 'W': '11111115151b11', 'X': '11110a040a1111', 'Y': '11110a04040404',
-    'Z': '1f01020408101f', '-': '0000001f000000', ':': '000c0c000c0c00', '.': '0000000000 0c0c'.replace(' ', ''), ',': '00000000 0c0408'.replace(' ', ''),
-    '!': '04040404040004', '?': '0e110102040004', "'": '0c040800000000', '/': '01010204081010', '=': '00001f001f0000', '+': '0004041f040400'
-  };
-  for (const k in d) { const h = d[k].padEnd(14, '0'), r = []; for (let i = 0; i < 7; i++) r.push(parseInt(h.substr(i * 2, 2), 16)); g[k] = r; }
+/* Generador de caracteres del Sony LDP-1450: ldp1450font.bmp de Daphne (celdas de 16×16, trazo de 2 puntos).
+ *  Lo usan COPS / Revelations / Vision Quest / Street Viper y Dragon's Lair II / Space Ace '91.  El .bmp no trae
+ *  : ; " # $ % < > [ ] _  (Daphne deja el hueco): están dibujados con el mismo trazo. */
+const LDP1450_CHARS = "!&'()*+,-./0123456789=?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const LDP1450_FONT = (() => {
+  const b = b64bin('AAAAAAMAAwADAAMAAwADAAMAAwADAAMAAAAAAAMAAwAAAAAADwAfgDnAMcAzgD8AHgweHD84c/Dh4OHgf/w/PAAAAAAPAA8AAwAHAA4ADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAHAA4ADAAMAAwADAAMAAwADAAMAA4ABwADAAAAAADAAOAAcAAwADAAMAAwADAAMAAwADAAcADgAMAAAAAAAAAAAAAMAAwAzMDtwH+APwA/AH+A7cDMwAwADAAAAAAAAAAAADAAMAAwADAD/wP/ADAAMAAwADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8ADwADAAcADgAMAAAAAAAAAAAAAAAAAAAAAAA/8D/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAPAA8ADwAAAAAAAAwAHAA4AHAA4AHAA4AHAA4AHAA4AHAA4ADAAAAAAAAP8B/4OBwwDDAMMAwwDDAMMAwwDDAMOBwf+A/wAAAAAADAAMAPwA/AAMAAwADAAMAAwADAAMAAwADAAMAAAAAAD/Af+DgcMAwADAAcA/gH8A4AHAA4ADAAP/w//AAAAAAP8B/4OBwwDAAMABwD+AP4ABwADDAMOBwf+A/wAAAAAADwAfADsAcwDjAcMDgwMDAwMDAwP/w//AAwADAAAAAAP/w//DAAMAA/8D/4ABwADAAMAAwwDDgcH/gP8AAAAAAP8B/4OBwwDDAAMAA/8D/4MBwwDDAMOBwf+A/wAAAAAD/8P/wADAAcADgAcADgAMAAwADAAMAAwADAAMAAAAAAD/Af+DgcMAwwDDgcH/gf+DgcMAwwDDgcH/gP8AAAAAAP8B/4OBwwDDAMOAwf/A/8AAwADDAMOBwf+A/wAAAAAAAAAAAAAAAAP/A/8AAAAAA/8D/wAAAAAAAAAAAAAAAAD/Af+DgcMAwADAAcADgAcADgAMAAAAAAAMAAwAAAAAADwAfgDnAcODgcMAwwDDAMP/w//DAMMAwwDDAMAAAAAP/w//gwHDAMMAwwHD/4P/gwHDAMMAwwHP/4//AAAAAAD/Af+DgcMAwwADAAMAAwADAAMAAwDDgcH/gP8AAAAAD/8P/4MBwwDDAMMAwwDDAMMAwwDDAMMBz/+P/wAAAAAD/8P/wwADAAMAAwAD/wP/AwADAAMAAwAD/8P/wAAAAAP/w//DAAMAAwADAAP/A/8DAAMAAwADAAMAAwAAAAAAAP8B/4OBwwDDAAMAAw/DD8MAwwDDAMOBwf+A/wAAAAADAMMAwwDDAMMAwwDD/8P/wwDDAMMAwwDDAMMAwAAAAAD8APwAMAAwADAAMAAwADAAMAAwADAAMAD8APwAAAAAAA/AD8ADAAMAAwADAAMAAwMDAwMDAwOHAf4A/AAAAAADAMMBwwODBwMOAxwD+AP4AxwDDgMHAwODAcMAwAAAAAMAAwADAAMAAwADAAMAAwADAAMAAwADAAP/w//AAAAADADMAM8Dz4fNzsz8zHjMMMwwzDDMAMwAzADMAMAAAAADAMMAw8DD4MNwwzjDHMMOwwfDA8MAwwDDAMMAwAAAAAD/Af+DgcMAwwDDAMMAwwDDAMMAwwDDgcH/gP8AAAAAA/8D/4MBwwDDAMMBw/+D/wMAAwADAAMAAwADAAAAAAAA/wH/g4HDAMMAwwDDAMMAwwzDD8MHg4eB/8D8wAAAAAP/A/+DAcMAwwDDAcP/g/8DDAMOAwcDA4MBwwDAAAAAAP8B/4OBwwDDAAOAAf8A/4ABwADDAMOBwf+A/wAAAAAP/8//wDAAMAAwADAAMAAwADAAMAAwADAAMAAwAAAAAAMAwwDDAMMAwwDDAMMAwwDDAMMAwwDDgcH/gP8AAAAAAwDDAMMAwwDDAMMAwwDDAMMAw4HBw4DnAH4APAAAAAAMAMwAzADMAMwAzDDMMMwwzDDMeMz8z8/Hh4MDAAAAAAwAzgHHA4OHAc4A/AB4AHgA/AHOA4cHA44BzADAAAAADADOAccDg4cBzgD8AHgAMAAwADAAMAAwADAAMAAAAAAD/8P/wAMABwAOABwAOABwAOABwAOAAwAD/8P/w='), g = {};
+  for (let k = 0; k < LDP1450_CHARS.length; k++) { const r = new Uint16Array(16); for (let y = 0; y < 16; y++) r[y] = (b[k * 32 + y * 2] << 8) | b[k * 32 + y * 2 + 1]; g[LDP1450_CHARS[k]] = r; }
+  const add = (c, h) => { const r = new Uint16Array(16); for (let y = 0; y < 16; y++) r[y] = parseInt(h.substr(y * 4, 4), 16) || 0; g[c] = r; };
+  const Z = '0000', rep = (s, n) => s.repeat(n);
+  add(':', rep(Z, 4) + rep('03c0', 3) + rep(Z, 4) + rep('03c0', 3) + rep(Z, 2));
+  add(';', rep(Z, 4) + rep('03c0', 3) + rep(Z, 4) + '03c003c001c003800700');
+  add('"', Z + Z + rep('0e70', 4) + '0c600c60' + rep(Z, 8));
+  add('#', Z + Z + Z + '0c300c303ffc3ffc0c300c300c303ffc3ffc0c300c30' + Z + Z);
+  add('$', Z + '018001800ffc1ffc398039801ff80ffc018c018c3ffc3ff801800180' + Z);
+  add('%', Z + Z + '3c0c3c1c3c383c7000e001c0038007000e3c1c3c383c303c' + Z + Z);
+  add('<', Z + Z + '0038007000e001c0038007000700038001c000e000700038' + Z + Z);
+  add('>', Z + Z + '1c000e000700038001c000e000e001c0038007000e001c00' + Z + Z);
+  add('[', Z + Z + '03f003f0' + rep('0300', 10) + '03f003f0'); add(']', Z + Z + '0fc00fc0' + rep('00c0', 10) + '0fc00fc0');
+  add('_', rep(Z, 14) + '3ffc3ffc'); add('\x13', rep('ffff', 16));
   return g;
 })();
+/* Geometría: el programa de COPS suma 16 letras cuando la columna pasa de 63, o sea 1 letra = 4 columnas (y 1 renglón = 4 líneas Y).
+ *  Tamaño y origen medidos en el video de una máquina real ("YOU'RE DEAD!", "OUT OF FUEL", "SHOOT TO START"). */
+const LDP1450_GEO = { x0: 0.076, ux: 0.0363 / 4, y0: -0.06, uy: 1 / 60, cw: 0.0363, ch: 1 / 15 };
+const ldp1450Masks = new Map();
+function ldp1450Mask(ch, w, h) {
+  const key = ch + w + 'x' + h; let m = ldp1450Masks.get(key); if (m) return m;
+  const g = LDP1450_FONT[ch] || LDP1450_FONT['?'], a = new Float32Array(w * h), N = 4;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0;
+    for (let j = 0; j < N; j++) { const r = g[Math.floor((y + (j + 0.5) / N) * 16 / h)]; if (r) for (let i = 0; i < N; i++) if (r & (0x8000 >> Math.floor((x + (i + 0.5) / N) * 16 / w))) n++; }
+    a[y * w + x] = n / (N * N); }
+  if (ldp1450Masks.size > 400) ldp1450Masks.clear();
+  m = { x0: 0, y0: 0, w, h, a }; ldp1450Masks.set(key, m); return m;
+}
+/* mode = tercer byte de 80 00 XX YY MM: bits 0-1 ancho, 2-3 alto, 4 tres renglones, 5-6 fondo (1 = borde oscuro, 3 = caja gris) */
+function ldp1450Draw(buf, W, H, VH, X, Y, mode, lines) {
+  const G = LDP1450_GEO, cw = G.cw * W * ((mode & 3) + 1), ch = Math.round(G.ch * VH * (((mode >> 2) & 3) + 1)), gw = Math.round(cw), style = (mode >> 5) & 3;
+  const px = (G.x0 + X * G.ux) * W, py = Math.round((G.y0 + Y * G.uy) * VH), e = Math.max(1, Math.round(W / 640));
+  for (const pass of [0, 1]) lines.forEach((ln, r) => { for (let i = 0; i < ln.length; i++) {
+    const x = Math.round(px + cw * i), y = py + ch * r; if (x + gw <= 0 || x >= W || y >= VH) continue;
+    if (style === 3 && !pass) swRect(buf, W, VH, x, y, Math.round(px + cw * (i + 1)) - x, ch, rgba(128, 128, 128, 204));
+    const c = ln[i].toUpperCase(); if (c === ' ') continue; const m = ldp1450Mask(c, gw, ch);
+    if (pass) swPaint(buf, W, VH, m, [255, 255, 255], 1, x, y);
+    else if (style === 1) for (const [dx, dy] of [[-e, 0], [e, 0], [0, -e], [0, e]]) swPaint(buf, W, VH, m, [0, 0, 0], 0.42, x + dx, y + dy);
+  } });
+}
 
 class LDP1450 extends LDP1000 {
   constructor(ldp, m) { super(ldp, m); this.T = { cmd: false, getXY: 0, gx: 0, gy: 0, x: 0, y: 0, mode: 0, win: false, str: false, got00: false, line: 0, buf: '', on: true }; this.lines = ['', '', '']; this.lx = 0; this.ly = 0; }
@@ -121,7 +153,7 @@ async function drvLair2(lib, set, env) {
   m.every(9000 / 9.6, () => { let got = false; while (sony.ready && serBuf.length < 1024) { serBuf.push(sony.read()); got = true; } if (serBuf.length && serIE) raise(0x0B); });
   let fc = 0;
   m.every(FIELD_US, () => { sony.field(); if (eepDirty && ++fc % 120 === 0) { eepDirty = 0; try { localStorage.setItem('ddn.nv.' + set, JSON.stringify(Array.from(eep))); } catch (e) {} } });
-  const W = 320, H = 240;
+  const W = 640, H = 480; let txKey = '', txBuf = null;
   return {
     name: set, fps: 23.976, ldp, m, res, ow: W, oh: H, sony,
     runField() { m.runUs(FIELD_US); },
@@ -135,25 +167,9 @@ async function drvLair2(lib, set, env) {
     },
     get score() { const s = (sony.lines.join(' ').match(/\d{3,}/g) || []).map(Number); return s.length ? Math.max(...s) : 0; },
     draw(buf) {
-      buf.fill(0);
-      if (!sony.T.on) return;
-      const col = rgba(255, 255, 255), sh = rgba(0, 0, 0, 220);
-      let y = Math.round(sony.ly * 3.8 - 10);
-      const x0 = Math.round(sony.lx * 3.3 - 12) - 7;
-      for (const line of sony.lines) {
-        let x = x0;
-        for (const ch of line.toUpperCase()) {
-          const gl = LDP_FONT[ch] || LDP_FONT[' '];
-          for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r] & (16 >> c)) {
-            for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
-              const px = x + c * 2 + dx, py = y + r * 2 + dy;
-              if (px >= 0 && px < W - 1 && py >= 0 && py < H - 1) { buf[(py + 1) * W + px + 1] = buf[(py + 1) * W + px + 1] || sh; buf[py * W + px] = col; }
-            }
-          }
-          x += 12;
-        }
-        y += 16;
-      }
+      const T = sony.T, key = T.on ? sony.lx + ',' + sony.ly + ',' + T.mode + '|' + sony.lines.join('|') : '';
+      if (key !== txKey || !txBuf) { txKey = key; txBuf = txBuf || new Uint32Array(W * H); txBuf.fill(0); if (key) ldp1450Draw(txBuf, W, H, H, sony.lx, sony.ly, T.mode, sony.lines); }
+      buf.set(txBuf);
     },
     sample() { if ((port61 & 3) !== 3 || pitDiv < 2) return 0; pitPhase += (1193182 / pitDiv) / env.sampleRate; pitPhase %= 1; return pitPhase < 0.5 ? 0.12 : -0.12; },
     status() { return 'CS:IP ' + cpu.c.S[1].toString(16) + ':' + cpu.c.ip.toString(16) + ' · 8088 · LDP-1450'; }

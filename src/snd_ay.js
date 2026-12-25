@@ -20,8 +20,10 @@ function makeAY(clock, sampleRate) {
   let noiseCnt = 0, noiseRng = 1, noiseOut = 0;
   let envCnt = 0, envStep = 0, envVol = 0, envHold = 0, envAtt = 0, envAlt = 0, envCont = 0;
   let latch = 0;
-  /* el AY avanza a clock/16; acumulador de punto fijo 16.16 */
-  const stepsPerSample = Math.floor((clock / 16 / sampleRate) * 65536);
+  /* el AY avanza a clock/8 (como ay8910.cpp de MAME): la onda cambia cada TP pasos -> f = clock/(16·TP); el ruido y la
+     envolvente van a la mitad -> el ciclo completo de la envolvente dura 256·EP/clock.  Acumulador de punto fijo 16.16 */
+  const stepsPerSample = Math.floor((clock / 8 / sampleRate) * 65536);
+  let half = 0;
   let acc = 0;
 
   function envReset() {
@@ -58,12 +60,13 @@ function makeAY(clock, sampleRate) {
     for (let c = 0; c < 3; c++) {
       let p = (reg[c * 2] | ((reg[c * 2 + 1] & 0x0F) << 8));
       if (p < 1) p = 1;
-      if (--tone[c] <= 0) { tone[c] = p; out[c] ^= 1; }
+      if (++tone[c] >= p) { tone[c] = 0; out[c] ^= 1; }   /* el contador sube y se compara con el periodo vigente: conserva la fase entre canales */
     }
+    if ((half ^= 1)) return;
     let np = reg[6] & 0x1F;
     if (np < 1) np = 1;
-    if (--noiseCnt <= 0) {
-      noiseCnt = np;
+    if (++noiseCnt >= np) {
+      noiseCnt = 0;
       /* LFSR de 17 bits, realimentacion en los bits 0 y 3 */
       noiseRng ^= (((noiseRng & 1) ^ ((noiseRng >> 3) & 1)) << 17);
       noiseRng >>= 1;
@@ -72,12 +75,17 @@ function makeAY(clock, sampleRate) {
     let ep = (reg[11] | (reg[12] << 8));
     if (ep < 1) ep = 1;
     envCnt += 1;
-    if (envCnt >= ep * 16) { envCnt = 0; envTick(); }
+    if (envCnt >= ep) { envCnt = 0; envTick(); }
   }
 
   function sample() {
     acc += stepsPerSample;
-    while (acc >= 65536) { acc -= 65536; tick(); }
+    let n = 0, t = 0;
+    while (acc >= 65536) { acc -= 65536; tick(); t += level(); n++; }
+    return n ? (last = t / n) : last;
+  }
+  let last = 0;
+  function level() {
     const mix = reg[7];
     let s = 0;
     for (let c = 0; c < 3; c++) {
@@ -105,3 +113,26 @@ function makeAY(clock, sampleRate) {
 
 
 
+
+/* ==========================================================================
+ *  Sonido con hora: las CPUs corren un campo completo antes de que se pidan
+ *  las muestras, así que cada escritura se guarda con su hora y se convierte
+ *  a muestras en su sitio (si no, un DAC o un chip que cambia varias veces
+ *  por campo suena entrecortado o no suena).
+ * ========================================================================== */
+class SndRing {
+  constructor(sr) { this.sr = sr; this.P = 1e6 / sr; this.t = 0; this.b = new Float32Array(16384); this.r = this.w = 0; this.last = 0; }
+  push(v) { this.b[this.w] = v; this.w = (this.w + 1) & 16383; if (this.w === this.r) this.r = (this.r + 1) & 16383; }
+  /* produce todas las muestras hasta la hora tEnd (µs) */
+  render(tEnd, fn) { while (this.t + this.P <= tEnd) { this.t += this.P; this.push(fn(this.t)); } }
+  next() { if (this.r === this.w) return this.last; this.last = this.b[this.r]; this.r = (this.r + 1) & 16383; return this.last; }
+}
+/* salida en escalón (DAC): promedio exacto del nivel entre muestra y muestra; las horas van en ciclos del reloj hz */
+class StepBox {
+  constructor(hz, ring) { this.P = hz / ring.sr; this.nx = this.P; this.lt = 0; this.acc = 0; this.v = 0; this.ring = ring; }
+  to(t) {
+    while (this.nx <= t) { this.acc += this.v * (this.nx - this.lt); this.ring.push(this.acc / this.P); this.acc = 0; this.lt = this.nx; this.nx += this.P; }
+    if (t > this.lt) { this.acc += this.v * (t - this.lt); this.lt = t; }
+  }
+  add(t, d) { this.to(t); this.v += d; }
+}
