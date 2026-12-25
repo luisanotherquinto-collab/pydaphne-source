@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+copyright-holders:Luis
+Connor ComputerSmarts (HLE)
+-->
+<mamelayout version="2">
+	<element name="plastic"><rect><color red="0.95" green="0.93" blue="0.89"/></rect></element>
+	<element name="title"><text string="COMPUTERSMARTS"><color red="0.85" green="0.15" blue="0.17"/></text></element>
+	<element name="ledg" defstate="0"><disk state="0"><color red="0.09" green="0.24" blue="0.11"/></disk><disk state="1"><color red="0.24" green="1.0" blue="0.42"/></disk></element>
+	<element name="ledr" defstate="0"><disk state="0"><color red="0.35" green="0.1" blue="0.09"/></disk><disk state="1"><color red="1.0" green="0.23" blue="0.19"/></disk></element>
+	<element name="ok"><text string="OK"><color red="0.3" green="0.3" blue="0.3"/></text></element>
+	<element name="no"><text string="NO"><color red="0.3" green="0.3" blue="0.3"/></text></element>
+	<element name="help"><text string="F2 PLAY SELECT  F3 REPEAT  F4 PAUSE TAPE"><color red="0.4" green="0.4" blue="0.4"/></text></element>
+
+	<view name="ComputerSmarts">
+		<screen index="0"><bounds x="0" y="0" width="640" height="576"/></screen>
+		<element ref="plastic"><bounds x="0" y="576" width="640" height="60"/></element>
+		<element ref="title"><bounds x="16" y="588" width="220" height="30"/></element>
+		<element ref="ledg" name="led_ok"><bounds x="470" y="592" width="20" height="20"/></element>
+		<element ref="ok"><bounds x="494" y="592" width="30" height="20"/></element>
+		<element ref="ledr" name="led_bad"><bounds x="540" y="592" width="20" height="20"/></element>
+		<element ref="no"><bounds x="564" y="592" width="30" height="20"/></element>
+		<element ref="help"><bounds x="250" y="618" width="380" height="14"/></element>
+	</view>
+</mamelayout>

@@ -1,0 +1,42 @@
+INTERACTIVE VISION - EMULADOR
+=============================
+
+COMO JUGAR DESDE ARCHIVE.ORG
+1. Instala Python 3.
+2. En esta carpeta: python servidor.py   (se abre el navegador solo)
+3. Elige una cinta y pulsa Jugar. Se oyen las pistas A y B, y la consola lee los programas de la cinta.
+Desde el telefono, en la misma red Wi-Fi: python servidor.py --red
+
+Sin servidor (abriendo ivision.html):
+- "Jugar directo" empieza al instante, solo con la pista A, en Disney, Muppet Madness y Let's Learn to Play Together.
+- "Guardar en este navegador" baja la cinta entera (1 a 1.2 GB) y luego juega sin internet. Puede no estar en todos los navegadores.
+- Tu propio MP4 funciona como siempre.
+
+QUE SE DESCUBRIO DE LA CONSOLA (corrige al manual PDF)
+Sincronia   Cada campo empieza con un nibble y su complemento: 87 96 A5 B4 (par) / 78 69 5A 4B (impar). Un bit es la paridad;
+            los otros dos, un numero de 0 a 3. Son MARCAS de la cinta: dicen cuando empieza cada frase, nota o turno.
+B2 (ON2)    No corre en cada tick: corre en la siguiente marca, si AUDIO (D0) lo armo. Sin marcas (0/0), corre en el campo siguiente.
+C6 / B5     SETTIMER(valor, periodo): cada periodo/30 s baja el contador y corre ONTICK. Con valor 0 los dos se paran.
+Velocidad   Unas 60 instrucciones por campo (3600 por segundo), mas el tiempo de mover fichas. Medido en la partida grabada de Disney.
+98 / 99     Estaban al reves: 98 es "menor o igual" y 99 es "menor". Cierto vale -1, no 1.
+C9          Intercambia dos objetos de sprites; repetirlo lo deshace. C7 copia un objeto.
+D1          El primer dato es una mascara de 96 bytes: las fichas donde puede entrar el cursor.
+BA          La ficha contra la que choco el cursor, o -1.
+BD          El boton que sigue apretado (0 al soltarlo), no el ultimo pulsado.
+B9          Los mapas pueden venir comprimidos.
+D3          El bit 5 (0x20) hace los sprites al doble. Apagar el bit 0 esconde todos los sprites.
+
+COMPROBADO
+- Las 7 cintas de Archive se leen completas, sin huecos en la numeracion de bloques: 59, 203, 82, 158, 151, 162 y 129.
+- Ritmo del horno, los autos, el futbol y la canasta comparado con el video del aparato real.
+- mame/ivision.cpp: el nucleo compila y da casi la misma pantalla que el emulador web en las 7 cintas. NO se compilo dentro de MAME.
+  En Let's Play School le falta 1 de 162 bloques (la cinta tiene ruido ahi).
+
+NO COMPROBADO
+- El tono de los pitidos es aproximado: nadie lo ha grabado limpio.
+- Los juegos se probaron con un jugador automatico, no a mano de principio a fin.
+- Las cintas caseras viejas (Return to Cyber City, Night Trap, VMIV Creador) corren en modo compatible, con las reglas anteriores.
+
+Archive.org: https://archive.org/details/muppet-madness-vmiv
+             https://archive.org/details/sesame-street-view-master-interactive-vision
+             https://archive.org/details/disney-cartoon-arcade-dvd-remaster-vmiv

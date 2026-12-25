@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HALCYON clon HAL-2</title>
+<style>
+/*FONTS*/
+:root{--ink:#eef1fb;--dim:#9aa3bb;--line:rgba(143,155,255,.28);--blue:#3a49ff;--neon:#e6ff3a;--red:#ff4a38;--bg:#07080c;--pan:rgba(11,13,20,.94);--d:Michroma,sans-serif;--m:"IBM Plex Mono",monospace;--s:"IBM Plex Sans Condensed",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 var(--s);overflow:hidden}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+#stage{position:fixed;inset:0;background:#000}
+#tv{position:absolute;inset:0;overflow:hidden;background:#000}
+#tv video,#tv canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#000}
+#ytw{position:absolute;top:0;height:100%;pointer-events:none;background:#000}#ytw iframe{width:100%;height:100%;border:0;display:block}
+.fit #tv video,.fit #tv canvas{object-fit:contain}
+.crt #tv::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.45))}
+#board{position:absolute;inset:0 0 58px;width:100%;height:calc(100% - 58px);object-fit:contain;display:none;background:#101217}
+[data-view=board] #board{display:block}[data-view=board] #tv{visibility:hidden}
+[data-view=split] #board{display:block;left:42%;width:58%}[data-view=split] #tv{right:58%}
+#esq{position:absolute;inset:0;display:none;background:#f4f1e6;overflow:auto;padding:12px 12px 72px;text-align:center}
+[data-view=esq] #esq{display:block}#schimg{max-width:100%;max-height:calc(100vh - 100px);cursor:zoom-in}#schimg.zoom{max-width:none;max-height:none;width:2600px;cursor:zoom-out}
+#schnav{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--pan);border-radius:6px;display:none;align-items:center;gap:4px;padding:4px}[data-view=esq] #schnav{display:flex}#schn{font:600 14px var(--m);padding:0 10px}
+#sub{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);max-width:min(90vw,900px);background:rgba(0,0,0,.72);color:var(--neon);font:600 17px/1.3 var(--m);padding:4px 14px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}#sub.on{opacity:1}
+[data-view=board] #sub,[data-view=esq] #sub{display:none}[data-view=split] #sub{left:21%;max-width:40vw;font-size:16px}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:center;gap:0;background:linear-gradient(#000d,#0009);font:600 17px var(--m);pointer-events:none;flex-wrap:wrap}
+#hud>*{padding:8px 16px;font-weight:600}#hud b{color:var(--dim)}#hud b.ball{color:var(--neon)}#hud i{font-style:normal;color:#fff;margin-left:6px;font-size:21px}[data-view=board] #hud,[data-view=esq] #hud{display:none}[data-view=split] #hud{right:58%;font-size:13px}
+#toast{position:fixed;top:56px;left:50%;transform:translate(-50%,-10px);background:var(--ink);color:#0b0d14;padding:8px 16px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;border-radius:4px;z-index:9;max-width:90vw}#toast.on{opacity:1;transform:translate(-50%,0)}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,6,10,.92) 40%);z-index:5}
+#bar button,#schnav button{background:rgba(20,23,34,.9);border:1px solid var(--line);border-radius:4px;min-height:40px;padding:6px 12px;font-weight:600;white-space:nowrap}
+#bar button:hover,#schnav button:hover{border-color:var(--neon)}#bar [aria-pressed=true]{background:var(--blue);border-color:var(--blue)}
+#bar .sp{flex:1}body.on.idle:not(.panel)[data-view=game] #bar{opacity:0;pointer-events:none}body.on.idle[data-view=game]{cursor:none}#bar{transition:opacity .3s}#modo{font:600 13px var(--m);color:var(--neon)}#lado{font:600 13px var(--m);color:var(--dim);min-width:120px}
+#flip.call{background:var(--neon);color:#0b0d14;animation:b 1s steps(2) infinite}@keyframes b{50%{opacity:.55}}
+body:not(.on) #bar{background:none}body:not(.on) #bar>:not(#fs):not(.sp):not([data-v=esq]){display:none}body:not(.arcade) #coin{display:none}body.arcade #coin{background:#d89b1d;color:#160e00;border-color:#d89b1d}
+#kb{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);width:min(980px,98vw);display:flex;gap:10px;padding:12px;background:#111216;border:1px solid #2a2d36;border-radius:10px;z-index:4;touch-action:manipulation;user-select:none}
+.nokb #kb,[data-view=esq] #kb,body:not(.on) #kb{display:none}
+#kb .keys{flex:1;display:flex;flex-direction:column;gap:5px}#kb .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}#kb .r1{padding-left:0}#kb .r2{padding:0 5%}#kb .r3{padding:0 15%}
+#kb button{border:0;border-radius:6px;background:#24272f;min-height:46px;padding:3px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05}
+#kb em{font:600 15px var(--m)}#kb span{font-size:11px;color:var(--dim);text-align:center;overflow-wrap:anywhere}
+#kb .col{display:flex;flex-direction:column;gap:6px;width:86px}#kb .big{flex:1}#kb .big small{font-size:11px;color:var(--dim)}#kb svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.6}#kb svg text{fill:currentColor;stroke:none;font:700 11px Georgia,serif;text-anchor:middle}
+#kb.nfl{background:#111;}#kb.nfl button{background:#f3f7f1;color:#0c6a34;box-shadow:inset 0 0 0 2px #1a8a4a}#kb.nfl span,#kb.nfl small{color:#0c6a34!important;font-weight:600}
+#kb button.down{filter:brightness(1.7);transform:translateY(1px)}#kb.nfl button.down{filter:none;background:#ffe94a}
+#deck{position:fixed;inset:0;z-index:3;overflow:auto;display:grid;place-items:center;padding:24px 20px 80px;background:#07080c;background-image:linear-gradient(118deg,transparent 0 12%,rgba(38,54,255,.38) 20%,transparent 30% 38%,rgba(30,44,230,.5) 47%,transparent 58% 66%,rgba(38,54,255,.3) 74%,transparent 84%)}
+.on:not(.panel) #deck{display:none}.on.panel #deck{background-color:rgba(7,8,12,.92)}
+[data-view=esq]:not(.panel) #deck{display:none}
+#box{width:min(1040px,100%)}h1{font:400 clamp(34px,5.6vw,68px)/1 var(--d);margin:0;letter-spacing:.01em;color:transparent;-webkit-text-stroke:2px var(--neon);text-shadow:0 0 34px rgba(90,110,255,.9)}
+#box>p{color:var(--dim);margin:6px 0 20px;font-size:16px;max-width:80ch}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:28px}@media(max-width:760px){.grid{grid-template-columns:1fr}#lado,#modo{display:none}#bar{overflow-x:auto}}
+h2{font:400 13px var(--d);color:#aab3ff;margin:0 0 10px}
+.carts{display:grid;gap:8px}.carts button{display:flex;align-items:center;gap:14px;background:#15171d;border:1px solid #2b2f3a;border-left:12px solid #4a49c9;border-radius:4px;padding:12px 14px;text-align:left;font-weight:600;font-size:17px}.carts button small{display:block;color:var(--dim);font-weight:400;font-size:14px}.carts [aria-checked=true]{border-color:var(--neon);background:#1d212b}
+.discs{display:flex;gap:16px;margin-top:20px;flex-wrap:wrap}.disc{background:none;border:0;padding:0;text-align:center;width:112px;font-weight:600;font-size:14px}.disc i{display:block;width:104px;height:104px;margin:0 auto 6px;border-radius:50%;background:radial-gradient(circle,#07080c 0 9%,#c98a3c 10% 35%,#8d93a6 36% 37%,transparent 38%),conic-gradient(#5d6478,#c9d4e6,#6d6f9c,#9bd1c4,#6b7086,#d9c3e0,#5d6478,#b7c9ea,#5d6478);filter:grayscale(1) brightness(.5)}.disc[data-d=nfl] i{background:radial-gradient(circle,#07080c 0 9%,#e8e4da 10% 35%,#8d93a6 36% 37%,transparent 38%),conic-gradient(#5d6478,#c9d4e6,#6d6f9c,#9bd1c4,#6b7086,#d9c3e0,#5d6478,#b7c9ea,#5d6478)}.disc.ok i{filter:none}.disc small{display:block;color:var(--dim);font-weight:400}.disc.ok small{color:var(--neon)}
+#need{color:#ffb13b;min-height:22px;margin:10px 0 0}
+.opts label{display:flex;align-items:center;gap:10px;min-height:34px}.opts input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}.opts input[type=range]{flex:1;accent-color:var(--blue)}.opts label span{min-width:120px}
+.opts button,.opts select{background:#15171d;border:1px solid var(--line);border-radius:4px;min-height:40px;padding:6px 12px;font-weight:600}.opts [aria-pressed=true]{background:var(--blue)}.opts .r{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+#pwr2{align-self:center;font:400 17px var(--d);background:var(--neon);color:#0b0d14;border:0;border-radius:4px;padding:22px 20px;flex:1;min-width:180px}.on #pwr2{display:none}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:8px 0 0;font-size:14px}dt{font:600 13px var(--m);color:var(--neon)}dd{margin:0;color:#c9cfdf}
+#disccard{position:fixed;right:18px;top:18px;z-index:6;display:none}#disccard.turning{display:block;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#07080c 0 9%,#c98a3c 10% 35%,transparent 36%),conic-gradient(#5d6478,#c9d4e6,#6d6f9c,#9bd1c4,#6b7086,#d9c3e0,#5d6478,#b7c9ea,#5d6478);animation:t 1.5s ease-in-out}@keyframes t{50%{transform:rotateY(180deg) scale(1.15)}to{transform:rotateY(360deg)}}
+.drag::after{content:"Suelta el mp4 del disco";position:fixed;inset:16px;border:3px dashed var(--neon);display:grid;place-items:center;font:400 28px var(--d);background:rgba(7,8,12,.8);z-index:20}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body data-view="game" class="nokb">
+<div id="stage"><div id="tv"><video id="vid" playsinline preload="auto"></video><div id="ytw" hidden></div><canvas id="still" width="640" height="480" hidden></canvas></div><canvas id="board" width="1920" height="1080"></canvas><div id="hud" hidden></div><div id="sub"></div>
+<div id="esq"><img id="schimg" alt="Esquema electrónico del clon HAL-2"></div><div id="schnav"><button id="sp" aria-label="Hoja anterior">◀</button><span id="schn"></span><button id="sn" aria-label="Hoja siguiente">▶</button></div></div>
+<div id="deck"><div id="box"><h1>HALCYON</h1><p>Clon HAL-2 de la consola de RDI: corre el BIOS y el cartucho en un Z80 emulado y busca los cuadros en el video del disco original, con sus dos lados.</p>
+<div class="grid"><div><h2>CARTUCHO</h2><div class="carts" role="radiogroup"><button data-c="thayer" role="radio" aria-checked="true"><span>Thayer's Quest<small>BIOS y cartucho sobre las ROMs originales</small></span></button><button data-c="nfl" role="radio" aria-checked="false"><span>NFL Football: Raiders vs Chargers<small>Cartucho recreado, 384 jugadas del disco original</small></span></button><button data-c="thayera" role="radio" aria-checked="false"><span>Thayer's Quest, set 2<small>Revisión alterna de la ROM U1</small></span></button></div>
+<div class="discs"><button class="disc" data-d="tq"><i></i>Thayer's Quest<small></small></button><button class="disc" data-d="nfl"><i></i>NFL Football<small></small></button><button id="pwr2" onclick="document.getElementById('pwr').click()">ENCENDER</button></div><p id="need"></p><input id="file" type="file" accept="video/*" multiple hidden></div>
+<div class="opts"><h2>VOZ</h2><div class="r"><button id="mic" aria-pressed="false">Micrófono con huella de voz</button><button id="web" aria-pressed="false">Voz del navegador</button><select id="lang" aria-label="Idioma de la voz del navegador"><option value="en-US">Inglés</option><option value="es-MX">Español</option></select></div>
+<label><span>Voz Votrax</span><input id="v1" type="range" min="0" max="1.4" step=".05"></label><label><span>Audio del disco</span><input id="v2" type="range" min="0" max="1" step=".05"></label>
+<h2 style="margin-top:18px">PANTALLA</h2><label><input type="checkbox" id="o1">Imagen estirada a toda la pantalla</label><label><input type="checkbox" id="o2">Voltear el disco automáticamente</label><label><input type="checkbox" id="o5">Subtítulos de la voz</label><label><input type="checkbox" id="o4">Marcador de NFL en pantalla</label><label><input type="checkbox" id="o3">Líneas de tele CRT</label>
+<div class="r"><button id="nvclr">Borrar memoria del cartucho</button></div>
+<h2>TECLAS</h2><dl><dt>1 / 0</dt><dd>Sí / No, y 1-4 en los menús</dd><dt>F1-F4</dt><dd>△1 ○2 □3 ⬠4 (o el teclado numérico)</dd><dt>Enter</dt><dd>ENTER, salta la jugada en NFL</dd><dt>A-Z</dt><dd>objetos o jugadas, mira el teclado en pantalla</dd><dt>F8</dt><dd>moneda</dd><dt>F9</dt><dd>voltear el disco</dd><dt>Tab</dt><dd>juego, dividido, placa</dd><dt>F10</dt><dd>pantalla completa</dd></dl></div></div></div></div>
+<div id="kb"></div><div id="disccard"></div>
+<div id="bar"><button id="pwr">ENCENDER</button><button data-v="game" aria-pressed="true">Juego</button><button data-v="split">Dividido</button><button data-v="board">Placa</button><button data-v="esq">Esquema</button><span class="sp"></span><span id="modo"></span><span id="lado"></span><button id="coin">Moneda</button><button id="flip">Voltear disco <span id="dside" hidden>1</span><span id="dname" hidden></span></button><button id="kbt">Teclado</button><button id="gear">Opciones</button><button id="fs">Pantalla completa</button></div>
+<div id="toast" role="status"></div>
+<script>/*ROMS*/</script>
+<script>/*JS*/</script>
+</body></html>

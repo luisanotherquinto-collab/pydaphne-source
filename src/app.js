@@ -103,6 +103,13 @@ const CHANNELS = [
     desc: 'Parece un juego de laserdisc, pero no lo es: la arcade de 2007 reproduce animación dibujada a mano (estilo Disney) desde disco duro, y una sola perilla controla las emociones de Edgar. Esta es la recompilación de Luis con su motor de escenas, en versión ligera (sprites en video H.264, ~110 MB) que arranca directo en el nivel 02 (Daydreaming). Corre en un servidor local: abre el receptor con JUGAR.bat o jugar.py; necesita un navegador con WebCodecs (Chrome, Edge, Firefox 130+, Safari 16.4+).', keys: 'Perilla: ←/→ o ratón · el juego trae sus propios controles táctiles' },
   {"n": 239, "call": "BHT", "title": "Battle Heat", "year": 1994, "maker": "Hudson Soft / Land Ho! · recomp web de Luis", "src": "battleheat/index.html", "notLD": 1, "hw": "NO fue laserdisc: PC-FX (CD-ROM, video RAINBOW HuC6271). Serie \"videojuegos de consola que deberían ser laserdisc\" #1: todo el FMV en un MP4 tipo laserdisc", "desc": "Juego de peleas FMV de anime del PC-FX convertido como si fuera de laserdisc: los 891 capítulos del disco en un solo MP4 de 60 min a 30 cuadros reales (flujo óptico desde 15 fps), escalado HD, sin los bordes del PC-FX, con el HUD como overlay. La lógica de pelea está reconstruida en JS a partir de la lista de movimientos (no es traducción del código V810). Corre en el receptor HTML (WebView2).", "keys": "Flechas/WASD: mover (↑↑ acercarse, ↓↓ alejarse) · J ligero · K fuerte · L guardia · U salto · I especial · O provocar · Enter start · jugador 2 en el teclado numérico · mandos"},
   {"n": 240, "call": "BD13", "title": "Brain Dead 13", "year": 1995, "maker": "ReadySoft · Laserdisc Edition de Luis", "src": "braindead13/index.html", "notLD": 1, "hw": "NO fue laserdisc: MS-DOS (BD.DAT, 282 escenas). Serie \"videojuegos de consola que deberían ser laserdisc\" #2: cabina tipo Dragon's Lair con LEDs de 7 segmentos", "desc": "La aventura animada de ReadySoft (de los creadores de Dragon's Lair) como si fuera de laserdisc: ~1 hora de video en un MP4 con índice de escenas, fondos HD y sprites xBR 4x a 30 cuadros, las tablas de decisión originales de cada escena (ventana, acción correcta, muerte o bucle) y el panel de PLAYER 1 / CREDITS / PLAYER 2 en 7 segmentos. Corre en el receptor HTML (WebView2).", "keys": "Flechas/WASD: moverse · Espacio/Ctrl/J/Z: acción · 5 o C: moneda · Enter/1: start · 2: dos jugadores · O: opciones · P: pausa"},
+  {"n": 251, "call": "VCHA", "title": "Video Challenger", "year": 1987, "maker": "Takara / Bandai / Tyco", "src": "vhs/videochallenger.html", "notLD": 1, "vhs": 1, "hw": "VHS + pistola de luz con chip COP420 (corre su ROM original VGUN22)", "desc": "La pistola lee los parpadeos de la cinta: blancos de 100 y 500 puntos, y si te apuntan y no disparas, pierdes. Road Blaster se juega al momento; Sky Wars, Thunder Storm, Space Challenge y Godzilla bajando la cinta de archive.org.", "keys": "Ratón o dedo: apuntar y disparar · Espacio: disparo · M: mira · Esc: cintas"},
+  {"n": 252, "call": "AMAX", "title": "Action Max", "year": 1987, "maker": "Worlds of Wonder", "src": "vhs/actionmax.html", "notLD": 1, "vhs": 1, "hw": "VHS + pistola (simulado: su chip no está volcado; los blancos sí se leen de la cinta)", "desc": "Cinco cintas de disparos. Los círculos que parpadean a la vez que el de abajo a la derecha son enemigos; los que parpadean al revés, amigos.", "keys": "Ratón o dedo: apuntar y disparar · Espacio: disparo · T: modo · R: marcador en 0 · Esc: cintas"},
+  {"n": 253, "call": "TREB", "title": "Terebikko · VideoSmarts", "year": 1986, "maker": "Bandai / Mattel / Connor · emulador de Luis + TerebikkoEmu", "src": "vhs/telefono.html", "notLD": 1, "vhs": 1, "hw": "VHS con códigos en el sonido (7 a 9 kHz)", "desc": "Cuatro aparatos en uno: el teléfono Terebikko (Mario, Dragon Ball Z, Sailor Moon), el See 'N Say Video Phone, VideoSmarts y ComputerSmarts. La cinta pregunta y el aparato ya sabe la respuesta.", "keys": "1 a 4: respuestas · Enter: descolgar · Teclado completo en ComputerSmarts"},
+  {"n": 254, "call": "VMIV", "title": "View-Master Interactive Vision", "year": 1989, "maker": "View-Master Ideal · emulador de Luis", "src": "vhs/ivision.html", "notLD": 1, "vhs": 1, "hw": "VHS con programas y dos pistas de audio en la cinta", "desc": "Plaza Sésamo, los Muppets y Disney: la consola lee sus programas de la propia cinta y cambia de pista de audio según lo que contestes.", "keys": "Flechas: palanca · Z: acción · X C V B: botones · Esc: menú"},
+  {"n": 255, "call": "VBUD", "title": "Video Buddy", "year": 1999, "maker": "Interactive Learning Group", "src": "vhs/videobuddy.html", "notLD": 1, "vhs": 1, "hw": "VHS + mando con ventosa (simulado: el destello largo del círculo marca el botón correcto)", "desc": "Cintas para niños con cinco botones de colores: Muppet Babies, The Big Comfy Couch y Once Upon a Tree.", "keys": "1 a 5: botones de colores · Esc: cintas"},
+  {"n": 256, "call": "VDRV", "title": "Video Driver / Family Driver", "year": 1988, "maker": "Sega / Tyco · con los dibujos del juego de Singe", "src": "vhs/videodriver.html", "notLD": 1, "vhs": 1, "hw": "VHS + volante con sensor (simulado: el camino se lee de la franja blanca y negra de la cinta)", "desc": "Maneja sobre un video de carretera sin salirte del camino y frena cuando te lo pidan. California Chase y Police Pursuit se juegan al momento; Road Racer, bajando la cinta.", "keys": "Flechas o ratón: volante · Abajo o espacio: freno · H: claxon · C: auto · B: ver la franja · Esc: cintas"},
+  {"n": 257, "call": "HALC", "title": "Halcyon (clon HAL-2)", "year": 1985, "maker": "RDI Video Systems · reconstrucción de Luis", "src": "vhs/halcyon.html", "vhs": 1, "notLD": 1, "hw": "Z80 · COP421 · SSI-263 → Votrax SC-01 · reconocedor de voz ASA-16 · laserdisc de dos lados", "desc": "La consola laserdisc de RDI reconstruida: Thayer's Quest y NFL Football con voz, disco de dos lados, modo casa y modo arcade, y la placa funcionando en vivo. Los discos vienen de YouTube o de tu mp4.", "keys": "1 / 0: sí y no · F1 a F4: figuras · A a Z: objetos o jugadas · Enter · F8: moneda · F9: voltear disco"},
   { n: 233, call: 'SBY', title: 'Star Blazers / Space Battleship Yamato', year: 1985, maker: 'Taito / West Cape', drv: 'sbyamato', analog: 'px', hw: '68000 10 MHz (Musashi WASM) · texto 2 bpp + sprites por bloques 4 bpp · LD-V1000 · Z80 + 2× YM2203 + DAC (núcleo de Luis, nativo)',
     sets: [['sbyamato', 'Space Battleship Yamato']],
     desc: 'El shooter de laserdisc de la serie Yamato, emulado desde la PCB real (romset sbyamato) con el núcleo de Luis.', keys: 'Ratón/táctil o flechas: mira · clic/Espacio: disparo · 5 moneda · 1 inicio · 0 test' },
@@ -240,6 +247,17 @@ function getLdTap() {
    (mp4/webm por http) o YouTube. Para YouTube se usa la IFrame API y un
    adaptador que se comporta como el <video> que DiscVideo ya sabe esclavizar
    al reproductor emulado (currentTime, paused, play, pause, playbackRate…). */
+/* direcciones que escribe el jugador: completa el "https://" y, si la página está en https (Game Jolt, itch.io…), pasa a https
+   las que vengan en http, porque el navegador bloquea el contenido inseguro.  localhost sí se permite tal cual */
+function secureURL(u) {
+  u = String(u || '').trim(); if (!u) return u;
+  if (u.startsWith('//')) u = 'https:' + u;
+  else if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^(www\.|m\.)?(youtube\.com|youtu\.be|archive\.org)\//i.test(u)) u = 'https://' + u;
+  if (/^http:/i.test(u)) { try { const h = new URL(u).hostname; if (/(^|\.)(youtube\.com|youtu\.be|archive\.org)$/.test(h) || location.protocol === 'https:' && !/^(localhost|127\..*|\[::1\])$/.test(h)) u = 'https:' + u.slice(5); } catch (e) {} }
+  return u;
+}
+/* parámetro origin de YouTube: en un marco aislado el origen es "null" y YouTube lo rechaza */
+const ytOrigin = () => /^https?:/.test(location.origin) ? '&origin=' + encodeURIComponent(location.origin) : '';
 function parseYouTube(u) {
   try {
     const url = new URL(u.trim());
@@ -268,7 +286,7 @@ function loadYTApi() {
  * archivo (file://) contesta "error 153".  Se arregla abriendo el receptor desde http://localhost con JUGAR_WEB.bat. */
 const YT_LOCAL = 'http://localhost:47380/web/index.html';
 const YT_ERR = { 2: 'la dirección del video no es válida', 5: 'el reproductor falló', 100: 'el video ya no existe o es privado', 101: 'el dueño no permite incrustarlo', 150: 'el dueño no permite incrustarlo',
-  153: 'la página no se identificó: ábrela con JUGAR_WEB.bat, no como archivo' };
+  153: location.protocol === 'file:' ? 'la página no se identificó: ábrela con JUGAR_WEB.bat, no como archivo' : location.protocol === 'http:' && !/^(localhost|127\.)/.test(location.hostname) ? 'ábrela con https:// (en Game Jolt enciende "HTTPS support")' : 'el sitio oculta su dirección a YouTube' };
 /* Copias en YouTube capturadas aparte: [segundo del disco, segundos que hay que sumar para caer en el mismo cuadro].
  * boQ0eLMrmdA = CED de NFL Football (Video Store 64), medido contra nfl_football_ld.mp4; la aguja salta en lugares distintos. */
 const YT_MAPS = { boQ0eLMrmdA: [[0, -1.58], [40.7, -1.75], [131.8, -1.81], [926.9, -1.95], [1251.6, -1.27], [1426.2, -1.15], [1621.1, -1.01], [1770.4, 0.19], [1784.7, 0.34], [1809.6, 0.45], [1964.5, 0.62], [2024.3, 0.73], [2046.6, 1.11], [2083.8, 1.27], [2113.6, 1.54], [2143.3, 1.94], [2288, 2], [2308.1, 1.82], [2327.8, 2.5], [2352.4, 2.63], [2382.2, 2.97], [2411.9, 3.24], [2626.6, 3.54], [2701.4, 3.65], [3016.2, 3.93], [3056, 4.06], [3395.7, 4.45]] };
@@ -283,20 +301,20 @@ const YT_REC = {
   203: [["F1-6K3cATVM","Space Ace",1486]],
   204: [["fj2GfUr2siY","Cliff Hanger",1007]],
   205: [["zlQftFHK4w4","Goal to Go",1740]],
-  206: [["3rkScJkU3jQ","Super Don Quix-ote",1094]],
+  206: [["3rkScJkU3jQ","Super Don Quix-ote",1094],["LE1SKaE1jqs","Super Don Quix-ote (otra copia)",1089]],
   207: [["H4hO_NhHjEA","Esh's Aurunmilla",1299],["Cg2Zd2dge0U","Esh's Aurunmilla (MSX)",1497]],
   208: [["bo7ldu2jwLs","Interstellar",1221],["ZAbTqcBsbck","Inter Stellar (MSX)",1346]],
   209: [["uxQvsO-Q5Fs","Badlands",1413],["xCMlulLOA4k","Badlands (otra copia)",786]],
   210: [["Qbz3MfRhv-I","Bega's Battle (Harmagedon)",1552],["ojNR-ewVS80","Bega's Battle",1562]],
-  211: [["7WMRGupS6Pk","Cobra Command",1534],["IfLDzGIpr8c","Cobra Command (1984)",0]],
+  211: [["7WMRGupS6Pk","Cobra Command",1534],["IfLDzGIpr8c","Cobra Command (1984)",1540]],
   212: [["5axzEUD7QrA","Road Avenger / Road Blaster",1802]],
   213: [["jk1fbIYhc5M","Astron Belt",1761],["O7EYBu-tNZI","Astron Belt (otra copia)",1687]],
   214: [["6R94wDX6ozQ","Star Blazer / Galaxy Ranger",1767]],
   215: [["AVohVWAwCzE","GP World",1159]],
   216: [["6__B0-_ztmc","Atari Firefox V (4:3)",1488],["me3hMXmgt2Q","Firefox (otra copia)",1481]],
   217: [["l0VLUl9hur0","Thayer's Quest",1697],["as00YZFIN2Y","Thayer's Quest (RDI Halcyon)",3392]],
-  218: [["YBd-k9Ty7Kw","M.A.C.H. 3",1779]],
-  219: [["PQJ54V5LmYc","Dragon's Lair II (película)",617]],
+  218: [["YBd-k9Ty7Kw","M.A.C.H. 3",1779],["Gc5pvapNSNU","M.A.C.H. 3 (otra copia)",1771]],
+  219: [["PQJ54V5LmYc","Dragon's Lair II (película)",617],["TwZxiwvgLJk","Dragon's Lair II remasterizado (español)",827],["PUOZGSKCzts","Dragon's Lair II con tesoros y muertes (español)",798]],
   222: [["40CBRiRHlRk","Cube Quest",1802]],
   223: [["XaMYfSPN_VQ","Us vs. Them",1791]],
   224: [["BJm19ygYLis","Time Traveler",1802]],
@@ -309,26 +327,30 @@ const YT_REC = {
   232: [["ii1UfSh7yI4","The Act",1424]],
   233: [["5FEkuTrvIyA","Space Battleship Yamato",1080],["Mcbmk9_qVYA","Star Blazers",1713]],
   234: [["gE1vBjEiCvY","AS-1 Scramble Training",1582]],
-  235: [["Mw6YVHcms8U","Atomic Castle",39]],
-  237: [["DWeDzDow7BQ","Pitchman",24]],
-  238: [["ptaGSX1n4aY","Golden Medal",187]],
+  235: [["LxoB0J14W70","Atomic Castle (disco completo)",65],["Mw6YVHcms8U","Atomic Castle (attract)",39]],
+  236: [["aw6_CEEzVMQ","Eon and the Time Tunnel (disco completo)",151]],
+  237: [["EzQblRBi-Jo","Pitchman (disco completo)",37],["DWeDzDow7BQ","Pitchman (corto)",24]],
+  238: [["eRdUnSGn2vs","Golden Medal (disco completo)",197],["ptaGSX1n4aY","Golden Medal (clips)",187]],
   240: [["GUKUeluRoDQ","Brain Dead 13",2391]],
   301: [["EQbX7s2UnyA","Star Rider",1067],["ew4N_sMVsHw","Star Rider (corto)",109]],
   302: [["oOLluZKsjlQ","Freedom Fighter (prueba para YT)",1345],["kPcqDBVM4RM","Freedom Fighter (otra copia)",1345]],
-  303: [["hVc57N6WUb4","COPS",5474],["tKqwfsx-1JQ","Revelations / Vision Quest",1325]],
+  303: [["hVc57N6WUb4","COPS",5474],["tKqwfsx-1JQ","Revelations / Vision Quest (su dueño no deja incrustarlo)",1325]],
   304: [["78gsIWt1fww","Laser Grand Prix (disco completo)",994],["MO_2_czR8BA","Laser Grand Prix (copia VHS)",865],["XAd5MlWf7hE","Cosmos Circuit",1751]],
   305: [["fZrZLKvf-3I","Interstellar Zangus",1459]],
   306: [["AL9G2ItwWQQ","Road Runner (toma 2)",0],["q6ls6tb3evQ","Road Runner (corto)",26]],
   307: [["958fhckqUqg","Galaxian 3 Project Dragoon",781]],
-  316: [["cng7SskVnYc","Attack of the Zolgear",0]],
+  316: [["cng7SskVnYc","Attack of the Zolgear",901]],
   308: [["GFlbxR9DYHA","NFL Raiders / Chargers, audio A",3532],["boQ0eLMrmdA","NFL Raiders / Chargers, audio B",3537],["6dADd8zk60I","NFL Cowboys / Redskins, audio A",3606],["y7upHGafKLk","NFL Cowboys / Redskins, audio B",3605]],
-  309: [["JlDfycwx0JI","Playland",50]],
-  310: [["BgXj0ZbYKDw","Deathstalker",585]],
-  314: [["JVHAsevkz_Y","Street Viper (restaurado)",0],["el7JKSzMQt4","Street Viper",1465]],
+  309: [["cZVcHLhxNtI","Playland (disco completo)",157],["JlDfycwx0JI","Playland (comercial)",50]],
+  310: [["i8tHtwUTr3k","Deathstalker (disco completo)",467],["BgXj0ZbYKDw","Deathstalker (documental de la restauración)",585]],
+  311: [["4shgwqfhB2w","Visual Golf (disco completo)",1087]],
+  312: [["GaPf9Pz-jHk","Battlestar Galactica (disco completo)",700]],
+  313: [["LpRLqRXCsXg","Cave Speeder (disco completo)",358]],
+  314: [["JVHAsevkz_Y","Street Viper (restaurado)",1465],["el7JKSzMQt4","Street Viper",1465]],
   315: [["ahS7jAh1IQo","Albegas",1762]],
-  330: [["bulLQgGT4nU","Mad Dog McCree",0],["IPrT49n8CiQ","Mad Dog McCree (otra copia)",1356]],
+  330: [["bulLQgGT4nU","Mad Dog McCree",1356],["IPrT49n8CiQ","Mad Dog McCree (otra copia)",1356]],
   331: [["AoCCrOTrC20","Who Shot Johnny Rock?",1722]],
-  332: [["qXkhq3gIh6E","Mad Dog II",0],["tc1W9rIYHf8","Mad Dog II (otra copia)",1803]],
+  332: [["qXkhq3gIh6E","Mad Dog II",1802],["tc1W9rIYHf8","Mad Dog II (otra copia)",1803]],
   333: [["awpQkIQiDyU","Space Pirates",1802]],
   334: [["hoxqEnbAHJQ","Gallagher's Gallery",1732]],
   335: [["kOQGe0QESZM","Crime Patrol",1800]],
@@ -338,7 +360,7 @@ const YT_REC = {
   339: [["PWSevjaI9-o","Platoon",1809]],
   340: [["WVulTUnic5o","Marbella Vice",1519]],
   341: [["rc1WBYg90j8","Tierras Salvajes",2164]],
-  0: [["ZLHJ6Nxy-Pc","Atari Home Computer Laserdisc Kiosks",3080],["C0yjlGbWUvY","game (sin nombre)",957],["LmHvRNQPz4E","Time Gal LD 1080p",2186],["rgPGA30YkPQ","Chantze's Stone",1360],["GvQe81VSFHE","Kingdom",497],["DAZKTrOf-n0","Skeet Shot",59],["x8Rc7wjku8I","Old Tucson",67],["-Idln1qMTWs","Captain Zapp",100],["4G2ikTybiEk","Max Mile",564],["ag2hlnqjFWI","Destiny",25],["uDeE8_4t1Xg","Maze Mania",857],["mnloyicuFpY","Ninja Hayate",1208],["2Es4iPT62Z0","Ninja Hayate 1080p",1585],["8QS3nk0gS-Q","Cyber City",1111],["pPr2W4fgagY","Cyber City (corto)",89],["6g383dOvBIw","Mad Wave",1125],["-ievMu8GyOk","Rising of Gourb",0]],
+  0: [["ZLHJ6Nxy-Pc","Atari Home Computer Laserdisc Kiosks",3080],["C0yjlGbWUvY","game (sin nombre)",957],["LmHvRNQPz4E","Time Gal LD 1080p",2186],["rgPGA30YkPQ","Chantze's Stone",1360],["GvQe81VSFHE","Kingdom",497],["DAZKTrOf-n0","Skeet Shot",59],["x8Rc7wjku8I","Old Tucson",67],["-Idln1qMTWs","Captain Zapp",100],["4G2ikTybiEk","Max Mile",564],["ag2hlnqjFWI","Destiny",25],["uDeE8_4t1Xg","Maze Mania",857],["mnloyicuFpY","Ninja Hayate",1208],["2Es4iPT62Z0","Ninja Hayate 1080p",1585],["8QS3nk0gS-Q","Cyber City",1111],["pPr2W4fgagY","Cyber City (corto)",89],["6g383dOvBIw","Mad Wave",1125],["-ievMu8GyOk","Rising of Gourb",759]],
 };
 /* Internet Archive: discos que faltan (o están incompletos) en YouTube.  [ficha, canal, título, segundos, archivo mp4] */
 const IA_REC = [
@@ -384,7 +406,7 @@ async function ytListRefresh(btn) {
   try {
     const YT = await loadYTApi(), f = document.createElement('iframe'); box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-400px;top:0;width:320px;height:200px'; f.referrerPolicy = 'strict-origin-when-cross-origin';
-    f.src = 'https://www.youtube.com/embed/videoseries?list=' + YT_PLAYLIST + '&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+    f.src = 'https://www.youtube.com/embed/videoseries?list=' + YT_PLAYLIST + '&enablejsapi=1' + ytOrigin();
     box.appendChild(f); document.body.appendChild(box);
     const ids = await new Promise((res, rej) => {
       const to = setTimeout(() => rej(new Error('YouTube no contestó la lista')), 12000);
@@ -426,7 +448,7 @@ class YTVideo {
     f.id = 'yt' + Date.now() + (YTVideo.n = (YTVideo.n || 0) + 1); f.referrerPolicy = 'strict-origin-when-cross-origin'; f.allow = 'autoplay; encrypted-media';
     this.fit(16 / 9, wide);
     if (window.ResizeObserver && !this.ro) { this.ro = new ResizeObserver(() => this.fit(this.ar, wide)); this.ro.observe(this.zoom); }
-    f.src = 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?enablejsapi=1&autoplay=0&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&origin=' + encodeURIComponent(location.origin) + '&widget_referrer=' + encodeURIComponent(location.href.split(/[?#]/)[0]);
+    f.src = 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?enablejsapi=1&autoplay=0&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3' + ytOrigin() + '&widget_referrer=' + encodeURIComponent(location.href.split(/[?#]/)[0]);
     this.zoom.appendChild(f);
     /* proporción real del video: los 4:3 subidos en 16:9 traen barras a los lados y se recortan */
     fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)).then(r => r.json()).then(o => { if (o.width && o.height) this.fit(o.width / o.height, wide); }).catch(() => {});
@@ -610,7 +632,7 @@ class DiscVideo {
   set(segs) { this.clear(); this.segs = segs.sort((a, b) => a.start - b.start); for (const s of this.segs) if (s.file) s.url = URL.createObjectURL(s.file); }
   /* laserdisc desde una URL: YouTube o video directo */
   setOnline(url, start) {
-    this.clear(); this.vidEl = this.vidEl || this.el;
+    url = secureURL(url); this.clear(); this.vidEl = this.vidEl || this.el;
     const yt = parseYouTube(url); if (!start) start = YT_START[discKey(url)] || 0;
     if (yt) {
       this.ytAdd = null; this.yt = new YTVideo(this.vidEl.parentNode, yt.id, this.vidEl.parentNode.classList.contains('wide')); this.el = this.yt; this.vidEl.style.visibility = 'hidden';
@@ -618,7 +640,7 @@ class DiscVideo {
     } else {
       const ia = parseIA(url), sg = { start: start || 0, url, online: url }; this.segs = [sg];
       if (ia && !ia.file) { sg.url = null; iaResolve(ia).then(u => { sg.url = u; if (this.segs[0] === sg) this.cur = null; }).catch(e => toast(e.message, 6000)); }
-      this.vidEl.onerror = () => { if (this.onlineUrl === url && this.vidEl.error) toast('No se pudo abrir el video en línea: ' + (ia ? 'Internet Archive no contestó, intenta otra vez' : 'revisa la dirección'), 7000); };
+      this.vidEl.onerror = () => { if (this.onlineUrl === url && this.vidEl.error) toast('No se pudo abrir el video en línea: ' + (ia ? 'Internet Archive no contestó, intenta otra vez' : location.protocol === 'https:' ? 'revisa la dirección; el servidor del video debe tener https' : 'revisa la dirección'), 7000); };
     }
     this.onlineUrl = url;
   }
@@ -1065,6 +1087,7 @@ function renderCard(ch, saved) {
 }
 
 function useOnline(ch, u, start, auto) {
+  u = secureURL(u);
   if (ch.ldRestart && !auto) { try { localStorage.setItem('ddn.url.' + ch.n, u); localStorage.setItem('ddn.start.' + ch.n, start || 0); localStorage.setItem('ddn.src.' + ch.n, 'url'); } catch (e) {} tune(ch.n, S.set, true); return; }
   S.video.setOnline(u, start);
   const st = S.video.segs[0].start, cs = $('#cStart'); if (cs) cs.value = st;
@@ -1105,10 +1128,10 @@ let frameKeyHook = null;
 function tuneFrame(ch) {
   if (ch.src) {
     tv.classList.add('wide'); ovc.style.display = 'none';
-    const f = document.createElement('iframe'); f.setAttribute('allow', 'fullscreen; gamepad; autoplay'); f.src = ch.src;
+    const f = document.createElement('iframe'); f.setAttribute('allow', 'fullscreen; gamepad; autoplay' + (ch.vhs ? '; microphone' : '')); f.src = ch.src;
     $('#frames').appendChild(f);
     if (location.protocol === 'file:') toast(tr('Requiere servidor local') + ': JUGAR.bat / jugar.py', 6000);
-    f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) {} });
+    f.addEventListener('load', () => { try { f.contentWindow.focus(); if (ch.vhs) f.contentWindow.addEventListener('keydown', e => { if (!/^(Tab|PageUp|PageDown)$/.test(e.code)) return; if (S.mode === 'guide') guideKey(e); else if (!remoteKey(e)) return; e.preventDefault(); e.stopImmediatePropagation(); }, true); } catch (e) {} });
     banner(ch, null, 5000); return;
   }
   let html = ch.custom ? ch.html : emuHTML(ch.emu);

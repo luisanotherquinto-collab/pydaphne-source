@@ -3,6 +3,13 @@ dist/
 *.mp4
 *.webm
 theact/
+vhs/rom_vgun22.js
+vhs/halcyon.html
+vhs/ivision.html
+cop420-tdx_n
+hal_*.bin
+sc01.bin
+node_modules/
 __pycache__/
 store.json
 videos.json

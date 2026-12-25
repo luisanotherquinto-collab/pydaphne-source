@@ -11,6 +11,7 @@ compilarlo, mejorarlo o convertirlo en una aplicación Python.
 ```
 src/            drivers y receptor (JavaScript, un módulo por hardware); el orden está en src/ORDER
 web/            plantilla index.template.html + fengari-web.js
+vhs/            consolas VHS y Halcyon (canales 251 a 257); su código fuente está en vhs/fuentes
 art/            arte del gabinete de Casino Strip
 pydaphne/       aplicación Python (servidor, ventana nativa, ROMs, récords, videos por canal)
 tools/
@@ -29,6 +30,24 @@ the act game/   kit de recompilación de The Act (motor "decaf", recompilador Th
 python tools/build_web.py --roms roms/ [--emus carpeta_con_alg.html] [--gal3-core gal3_core.js]
 # -> dist/DaphneDiscNetwork/index.html
 ```
+
+### Consolas VHS y Halcyon (canales 251 a 257)
+
+| Canal | Consola | Estado |
+|---|---|---|
+| 251 | Video Challenger | emulada: corre la ROM COP420 de la pistola |
+| 252 | Action Max | simulada; los blancos salen de la cinta |
+| 253 | Terebikko, See 'N Say, VideoSmarts y ComputerSmarts | lee los códigos del sonido |
+| 254 | View-Master Interactive Vision | emulador de Luis (`vhs/fuentes/ivision`) |
+| 255 | Video Buddy | simulada; el destello largo es la respuesta |
+| 256 | Sega Video Driver / Family Driver | simulada; el camino sale de la franja de la cinta |
+| 257 | Halcyon, clon HAL-2 | emulada (`vhs/fuentes/halcyon`) |
+
+```bash
+python tools/build_web.py --roms roms/ --vhs-roms carpeta     # cop420-tdx_n, hal_*.bin, sc01.bin, ivision.html
+```
+
+Sin esas ROMs las demás consolas funcionan igual. Los `tablas_*.js` son mediciones propias (posición y tiempo de blancos, caminos y respuestas), no contenido de las cintas.
 
 ## 2. Convertir a aplicación Python (PyDaphne)
 
@@ -97,6 +116,7 @@ Efecto CRT NTSC con sprite blending en MENÚ › Imagen y sonido.
 - **Cliff Hanger** (`src/drivers.js`): los dos 555 sintetizados y ajustados a las grabaciones de la placa.
 - **Picmatic** (`src/alg.js` y `tools/patch_alg.py`): se oyen los disparos y las monedas del Amiga.
 - **Familia Astron Belt**: sonidos sintetizados. **Badlands** y **LGP**: tempo y motor corregidos.
+- **https**: la página funciona en Game Jolt e itch.io; si el sitio la sirve por http y también la tiene por https, se cambia sola.
 - Discos en línea (YouTube e Internet Archive) y listas por canal, expansor de Star Rider, letra propia del LDP-1450 en COPS y
   Dragon's Lair II.
 - Módulos nuevos: `roadrunr`, `sternlg`, `playland`, `dstalker`, `visgolf`, `bsgalacr`, `cavespdr`.
