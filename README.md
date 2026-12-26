@@ -11,7 +11,7 @@ compilarlo, mejorarlo o convertirlo en una aplicación Python.
 ```
 src/            drivers y receptor (JavaScript, un módulo por hardware); el orden está en src/ORDER
 web/            plantilla index.template.html + fengari-web.js
-vhs/            consolas VHS y Halcyon (canales 251 a 257); su código fuente está en vhs/fuentes
+vhs/            consolas VHS y Halcyon (canales 251 a 259); su código fuente está en vhs/fuentes
 art/            arte del gabinete de Casino Strip
 pydaphne/       aplicación Python (servidor, ventana nativa, ROMs, récords, videos por canal)
 tools/
@@ -31,7 +31,15 @@ python tools/build_web.py --roms roms/ [--emus carpeta_con_alg.html] [--gal3-cor
 # -> dist/DaphneDiscNetwork/index.html
 ```
 
-### Consolas VHS y Halcyon (canales 251 a 257)
+### Dragon's Lair y Space Ace europeos (canales 220 y 241)
+
+La placa de Atari/Sidam: Z80 con CTC y SIO, generador de texto propio y Philips 22VP932 por puerto serie (`drvLairEuro` en `src/drivers.js`).
+Trae pantalla de arranque, créditos, vidas, marcador y dificultad. ROMs: `dleuro.zip` (o `laireuro.zip`), `lair_ita.zip` y `spaceaceeuro.zip` (o `aceeuro.zip`).
+
+Usa el video del disco **americano**. En Dragon's Lair cuadro americano = europeo + 152 y la máquina corre al 95.9 % para ir a la par
+(el disco PAL iba a 25 cuadros por segundo); en Space Ace los tiempos en segundos coinciden. Con el disco PAL de verdad, usa los sets `laireuro_pal` y `aceeuro_pal`.
+
+### Consolas VHS y Halcyon (canales 251 a 259)
 
 | Canal | Consola | Estado |
 |---|---|---|
@@ -42,10 +50,15 @@ python tools/build_web.py --roms roms/ [--emus carpeta_con_alg.html] [--gal3-cor
 | 255 | Video Buddy | simulada; el destello largo es la respuesta |
 | 256 | Sega Video Driver / Family Driver | simulada; el camino sale de la franja de la cinta |
 | 257 | Halcyon, clon HAL-2 | emulada (`vhs/fuentes/halcyon`) |
+| 258 | ActiMates (Barney, Arthur, D.W., Teletubbies) | simulador de Luis (`vhs/fuentes/actimates`): franja digital y voz LPC-10 |
+| 259 | TV Teddy | lee la voz grabada en el borde de la imagen (`vhs/tt_voz.js`) |
 
 ```bash
 python tools/build_web.py --roms roms/ --vhs-roms carpeta     # cop420-tdx_n, hal_*.bin, sc01.bin, ivision.html
 ```
+
+**Jugar en línea:** Archive.org no deja que una página lea la imagen de sus videos. PyDaphne sirve las cintas por `/ia/<elemento>/<archivo>`
+(`pydaphne/archivo.py`) y así se leen mientras se transmiten; ActiMates y TV Teddy lo necesitan. Si ya tienes la cinta, ponla en `cintas/` con el mismo nombre.
 
 Sin esas ROMs las demás consolas funcionan igual. Los `tablas_*.js` son mediciones propias (posición y tiempo de blancos, caminos y respuestas), no contenido de las cintas.
 

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador ActiMates</title>
+<style>
+:root{--led:#46ff00;--dim:#1d4a10;--ink:#e9ece6;--mut:#98a093;--red:#e0201c;--line:#2a2e28;--pan:#101210}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#000;color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+#stage{position:relative;margin:0 auto;width:min(100vw,calc((100vh - 118px)*16/9));min-width:300px;aspect-ratio:16/9;background:#000;overflow:hidden}
+#stage>*{position:absolute}#tv{z-index:2}#fx{z-index:1}
+#tv{left:28.0729%;top:13.7963%;width:45.5208%;height:72.8704%;background:#000;overflow:hidden}
+#tv video,#tv canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#tv.fill video,#tv.fill canvas.pic{object-fit:cover}
+#bez,#fx{inset:0;width:100%;height:100%}#bez{pointer-events:none}
+#ov{position:absolute;right:2%;bottom:0;max-height:46%;max-width:60%;pointer-events:none;opacity:0;transition:opacity .18s;filter:drop-shadow(0 0 6px #000)}
+#ov.on{opacity:1}
+#hint{z-index:3;position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:12px;padding:16px;background:#0a0c0a}
+#hint p{margin:0;color:var(--mut);max-width:38ch}
+button,select{font:inherit;color:var(--ink);background:#1a1d19;border:1px solid #3a4037;border-radius:6px;padding:8px 13px;min-height:38px;cursor:pointer}
+button:hover{border-color:var(--led)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+button.pri{background:var(--led);border-color:var(--led);color:#061400;font-weight:650}
+button[aria-pressed=true]{border-color:var(--led);color:var(--led)}button:disabled{opacity:.4;cursor:default}
+#bar{max-width:1500px;margin:0 auto;padding:10px 14px;display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+#seek{position:relative;flex:1 1 200px;height:38px;cursor:pointer;touch-action:none}
+#seek canvas{width:100%;height:100%;display:block}
+#time{font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap}
+.vol{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:14px}.vol input{width:72px;accent-color:var(--led)}
+#net{max-width:1500px;margin:0 auto;padding:2px 14px 14px}#ia,#guide{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#guide{margin-top:9px}#guide button{font-variant-numeric:tabular-nums}#iau{flex:1 1 220px;min-width:0;font:inherit;color:var(--ink);background:var(--pan);border:1px solid #3a4037;border-radius:6px;padding:8px 11px;min-height:38px}#need{color:#ffb35c;margin:9px 0 0}#msg{margin:9px 0 0!important}
+main{max-width:1320px;margin:0 auto;padding:6px 14px 50px;display:grid;gap:26px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#stage{width:100vw}}
+h2{font-size:17px;margin:0 0 8px;font-weight:650}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+#stat{color:var(--mut);font-variant-numeric:tabular-nums;margin:0 0 10px}#stat b{color:var(--ink);font-weight:600}
+progress{width:100%;accent-color:var(--led);height:10px}
+#list{max-height:380px;overflow:auto;border-top:1px solid var(--line)}
+.ph{display:grid;grid-template-columns:38px 74px 66px minmax(0,1fr);gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0;font-variant-numeric:tabular-nums}
+.ph button{padding:0;min-height:32px;width:36px}.ph .t{background:none;border:0;text-align:left;color:var(--led);width:auto}
+.ph input{width:100%;min-width:0;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;padding:4px}
+.ph.now{background:#132010}
+#log{height:300px;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+#strip{width:100%;height:120px;background:var(--pan);border:1px solid var(--line);border-radius:6px;image-rendering:pixelated;display:block;margin-bottom:6px}
+small,.mut{color:var(--mut)}a{color:var(--led)}#msg{color:#ffb35c;margin:0 0 8px}
+ul{padding-left:18px;margin:6px 0}
+</style></head><body>
+<div id="stage">
+ <div id="tv"><video id="v" playsinline preload="auto"></video><canvas id="card" class="pic" width="640" height="480" hidden></canvas><img id="ov" alt="">
+  <div id="hint"><button class="pri" id="open2">Insertar cinta</button><p>Abre un MP4 con la franja de datos a la izquierda, o arrástralo aquí.</p><div><button id="demo">Señal de prueba</button></div></div></div>
+ <img id="bez" alt=""><canvas id="fx" width="1920" height="1080" aria-label="Medidores de los muñecos. Toca un muñeco para encenderlo o apagarlo."></canvas>
+</div>
+<div id="bar">
+ <button id="open">Insertar cinta</button><select id="tapes" aria-label="Cinta" hidden></select>
+ <button id="play" disabled>Reproducir</button>
+ <div id="seek" role="slider" aria-label="Posición" tabindex="0"><canvas id="sk"></canvas></div><span id="time">00:00 / 00:00</span>
+ <label class="vol">Tele <input id="vt" type="range" min="0" max="1" step=".01" value=".7"></label>
+ <label class="vol">Muñecos <input id="vd" type="range" min="0" max="1" step=".01" value=".85"></label>
+ <button id="over" aria-pressed="false" title="Recorta los bordes como una tele de tubo">Ocultar franja</button>
+ <button id="onscr" aria-pressed="false" title="Muestra encima del video al muñeco que habla">Muñeco en pantalla</button>
+ <button id="fs">Pantalla completa</button>
+ <input type="file" id="file" accept="video/*,.mp4,.m4v,.webm,.mov,.json" multiple hidden>
+</div>
+<section id="net"><form id="ia"><b>En línea</b><button type="button" data-ia="tape6">Tape 6 (WETA Kids)</button><button type="button" data-ia="tape5_201908">Tape 5 (Nick y WETA)</button><input id="iau" type="text" inputmode="url" placeholder="Otro enlace de archive.org" aria-label="Enlace de archive.org"><button>Abrir</button></form>
+ <div id="guide" hidden></div><p id="need" hidden>Para ver cintas en línea abre el simulador con <b>INICIAR.bat</b> (o <code>python servidor.py</code>), en la misma carpeta. Archive no deja que una página suelta lea sus videos por partes.</p><p id="msg" role="status" hidden></p></section>
+<main>
+ <section><h2>Lo que dicen los muñecos</h2>
+  <div class="row"><button id="scan" disabled>Escanear cinta completa</button><button id="wav" disabled>Guardar voces (WAV)</button><button id="srt" disabled>Subtítulos (SRT)</button><button id="json" disabled>Datos (JSON)</button></div>
+  <div id="prog" hidden><progress id="pg" max="1" value="0"></progress><small id="pt"></small></div>
+  <div id="list"></div><p class="mut" id="empty">Las frases aparecen aquí mientras corre la cinta. El escaneo las saca todas de una vez y no pierde cuadros. Puedes escribir lo que dice cada una y guardarlo.</p></section>
+ <section><h2>Señal</h2><canvas id="strip" width="430" height="60"></canvas><p id="stat">Sin señal</p><pre id="log" aria-label="Registro de paquetes"></pre>
+ <p class="mut">Voz TI D6 (LPC-10, 10 kHz), franja US 6,742,188, mensajes US 6,415,439. Los Teletubbies sólo reciben un número de sonido guardado en el juguete, así que aquí suena un “eh-oh” provisional.</p>
+ <p class="mut">Proyecto de preservación hecho por fans. No es un producto de Microsoft.</p></section>
+</main>
+<script>
+//__CODE__
+</script></body></html>

@@ -15,8 +15,8 @@ const IA=(()=>{
   async function list(item){const r=await fetch(HOST+"metadata/"+item);const j=await r.json();
     return(j.files||[]).filter(f=>/\.(mp4|m4v)$/i.test(f.name)&&!/\.ia\.mp4$/i.test(f.name)&&f.source!=="derivative").map(f=>({file:f.name,mb:Math.round(f.size/1e6)})).sort((a,b)=>b.mb-a.mb)}
   const key=(i,f)=>"ia:"+i+"/"+f,light=f=>f.replace(/\.(mp4|m4v)$/i,".ia.mp4");
-  const url=(i,f)=>S.proxy?"ia/"+i+"/"+enc(f):HOST+"download/"+i+"/"+enc(f);
-  const ready=/^https?:$/.test(location.protocol)?fetch("ia/ok",{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{S.proxy=t.trim()==="ivision"}).catch(()=>{}):Promise.resolve();
+  const url=(i,f)=>S.proxy?"/ia/"+i+"/"+enc(f):HOST+"download/"+i+"/"+enc(f);
+  const ready=/^https?:$/.test(location.protocol)?fetch("/ia/ok",{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{S.proxy=/^(ivision|actimates)$/.test(t.trim())}).catch(()=>{}):Promise.resolve();
   // ---- almacén del navegador ----
   const slot=(i,f)=>(i+"__"+f).replace(/[^\w.-]+/g,"_");
   const dir=async()=>{if(!(navigator.storage&&navigator.storage.getDirectory))throw new Error("sin almacén");return(await navigator.storage.getDirectory()).getDirectoryHandle("cintas",{create:true})};

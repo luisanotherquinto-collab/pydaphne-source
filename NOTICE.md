@@ -9,6 +9,10 @@ derivan de proyectos con licencias compatibles; cada archivo conserva sus crédi
 | LD-V1000, PR-8210, LDP-1450 HLE inspirados en Hypseus / Daphne | `src/core.js`, `src/drivers.js` | Hypseus Singe — GPL-3.0 |
 | PX-7 / LaserdiscPlayer / control Pioneer | `src/px7.js` | openMSX — GPL-2.0+ |
 | Hardware ALG (Amiga + LDP-1450) | núcleo `alg.html` (no incluido) | SAE (Scripted Amiga Emulator) y WinUAE — GPL |
+| Placa europea de Dragon's Lair / Space Ace | `src/drivers.js` (`drvLairEuro`) | mapa y circuitos: `dlair.cpp` de MAME (BSD-3-Clause) y `laireuro.cpp` / `vp932.cpp` de Daphne-Hypseus (GPL) |
+| Voz de TV Teddy | `vhs/tt_voz.js` | código propio; método publicado antes en ruxpin-decode (9954tony y titan91, proyecto vhs-decode) |
+| Simulador ActiMates | `vhs/actimates.html`, `vhs/mp4.js`, `vhs/fuentes/actimates` | Luis — GPL-3.0-or-later; códigos VLC de MPEG-2 según FFmpeg (LGPL-2.1+). Bezel y muñecos aportados por Luis |
+| Foto de TV Teddy | `vhs/tt/teddy.webp` | aportada por Luis |
 | Decodificador Terebikko | `vhs/tb_decode.js` | TerebikkoEmu, de gameblabla — MIT |
 | Núcleo COP420 | `vhs/cop420.js` | MAME cop400 — BSD-3-Clause |
 | Letra 8-bit Operator+ 8 | `vhs/vd/font_8bit.ttf` | Grand Chaos Productions — SIL OFL 1.1 |

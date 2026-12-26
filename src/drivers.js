@@ -491,3 +491,117 @@ async function drvBadlands(lib, set, env) {
 const DRIVERS = {
   lair: drvLair, cliff: drvCliff, superd: drvSuperd, esh: drvEsh, interstellar: drvInterstellar, badlands: drvBadlands
 };
+
+/* ============================== DRAGON'S LAIR y SPACE ACE EUROPEOS (Atari / Sidam)
+   Placa distinta a la americana: Z80 a 3.58 MHz con CTC y SIO en cadena (IM 2), generador de caracteres propio encima del
+   video y reproductor Philips 22VP932 por puerto serie.  El CTC da el reloj del juego, los baudios del SIO (canal 2) y los
+   bips (canal 0 → bocina).  Mapa y esquema: dlair.cpp de MAME (Aaron Giles) y laireuro.cpp de Daphne (Mark Broadhead). */
+/* El disco europeo es PAL (25 cuadros/s) y casi nadie lo tiene, así que por defecto se usa el video del disco AMERICANO:
+   - Dragon's Lair: es la misma película cuadro por cuadro, corrida 152 cuadros (55 búsquedas del programa americano caen justo).
+     El PAL la pasa a 25/s; con el video americano (23.976/s) la máquina entera corre a 95.9 % para que los movimientos caigan igual.
+   - Space Ace: el PAL conserva los tiempos (cuadro europeo / 25 = cuadro americano / 23.976, a menos de un cuadro en 10 escenas).
+   Las versiones terminadas en _pal son para quien tenga el video del disco PAL de verdad. */
+const EURO_NT = 23.976, EURO_SETS = {
+  laireuro: { sw: [0x16, 0xF6] }, lair_ita: { sw: [0xDF, 0xEF] }, lair_d2: { sw: [0xFF, 0xFF] }, aceeuro: { ace: 1, sw: [0xD6, 0xF6] },
+  laireuro_pal: { sw: [0x16, 0xF6], rom: 'laireuro', pal: 1 }, aceeuro_pal: { ace: 1, sw: [0xD6, 0xF6], rom: 'aceeuro', pal: 1 }
+};
+class VP932 {
+  constructor(ldp, aDisco, aEuro) { this.ldp = ldp; this.aDisco = aDisco; this.aEuro = aEuro; this.giro = 330;   /* 5.5 s para que el disco tome velocidad: mientras, la pantalla de arranque */
+    this.cmd = ''; this.q = []; this.pend = null; this.log = []; }
+  /* lo que contesta el reproductor sale por el puerto serie; la respuesta a una búsqueda espera a que termine */
+  get ready() { return !this.pend && this.q.length > 0; }
+  read() { return this.q.shift(); }
+  say(s) { for (const c of s) this.q.push(c.charCodeAt(0)); this.q.push(13); }
+  write(v) { if (v === 13) { const c = this.cmd; this.cmd = ''; if (c) this.run(c); } else if (v > 32 && this.cmd.length < 31) this.cmd += String.fromCharCode(v); }
+  audio(a, b) { const L = this.ldp; if (a !== null) L.audio1 = a; if (b !== null) L.audio2 = b; }
+  run(c) {
+    const L = this.ldp; if (this.log.length < 4000) this.log.push(c); let r;
+    if ((r = /^F(\d{1,5})([RNPQ])$/.exec(c))) { L.search(this.aDisco(+r[1]), false); this.pend = { play: r[2] === 'N' || r[2] === 'Q', ans: r[2] === 'N' || r[2] === 'Q' ? 'A1' : 'A0' }; return; }
+    switch (c[0]) {
+      case 'N': L.play(); break;
+      case '*': case '/': L.pause(); break;
+      case 'L': L.stepForward(); break; case 'M': L.stepBackward(); break;
+      case 'A': L.audio1 = c[1] === '1'; break; case 'B': L.audio2 = c[1] === '1'; break;
+      case ',': if (c[1] === '1') { if (L.status === LDP_STOPPED) L.play(); this.say('S'); } else if (c[1] === '0') L.stop(); break;
+      case 'S': if (c[c.length - 1] === '2') L.pause(); break;
+      case 'U': L.changeSpeed(1, 2); break;
+      case '?': if (c[1] === 'F') this.say('F' + String(this.aEuro(L.curFrame)).padStart(5, '0')); break;
+      case 'X': L.pause(); break;
+    }
+  }
+  field() { const L = this.ldp, p = this.pend; if (this.giro > 0) { this.giro--; return; } if (p && L.status === LDP_PAUSED) { this.pend = null; if (p.play) L.play(); this.say(p.ans); } else if (p && L.status === LDP_ERROR) { this.pend = null; this.say('A' + 'N'); } }
+}
+async function drvLairEuro(lib, set, env) {
+  const v = EURO_SETS[set] || EURO_SETS.laireuro, HZ = 3579545, mem = new Uint8Array(0x10000), chr = new Uint8Array(0x2000);
+  const res = await lib.loadSet(v.rom || set, ROMDEFS[v.rom || set] || ROMDEFS.laireuro, { m_cpumem: mem, m_character: chr });
+  mem.fill(0, 0xA000);
+  const m = new Machine(), ldp = new LDP(v.pal ? 25 : EURO_NT), K = v.pal || v.ace ? 1 : EURO_NT / 25; m.sliceUs = 60;
+  const vp = new VP932(ldp, f => v.pal ? f : v.ace ? Math.round(f * EURO_NT / 25) : f + (f > 22400 ? 151 : 152), f => v.pal ? f : v.ace ? Math.round(f * 25 / EURO_NT) : Math.max(0, f - (f > 22551 ? 151 : 152)));
+  let joy = 0xFF, sys = 0x3F, misc = 0, digA = new Uint8Array(8), digB = new Uint8Array(8), cpu, coin = [0, 0];
+  const sw = v.sw.slice();
+  /* ---- CTC: cuatro contadores; los que usa la placa van con el reloj del Z80 ---- */
+  const T = [0, 1, 2, 3].map(i => ({ i, ctl: 0, tc: 256, wait: false, on: false, next: 0, ie: false, ip: false }));
+  let ctcVec = 0;
+  const per = t => (t.ctl & 0x40) ? t.tc * 2 : t.tc * ((t.ctl & 0x20) ? 256 : 16);   /* en ciclos; contador: CLK/2 */
+  const now = () => cpu.cycles();
+  const ctcOut = (i, d) => { const t = T[i];
+    if (t.wait) { t.wait = false; t.tc = d || 256; const run = t.on; if (!run || t.rst) { t.on = true; t.rst = false; t.next = now() + per(t); } if (i === 0) tono(); return; }
+    if (!(d & 1)) { if (i === 0) ctcVec = d & 0xF8; return; }
+    t.ctl = d; t.ie = !!(d & 0x80); if (!t.ie) t.ip = false; t.wait = !!(d & 4); if (d & 2) { t.on = false; t.rst = true; t.ip = false; } if (i === 0) tono(); act(); };
+  const ctcIn = i => { const t = T[i]; if (!t.on) return t.tc & 255; const left = Math.max(0, t.next - now()); return Math.ceil(left / (per(t) / t.tc)) & 255; };
+  /* ---- SIO: sólo el canal A llega al reproductor.  8N1, reloj x16 (o el que pida WR4) ---- */
+  const C = [0, 1].map(() => ({ r: 0, w: new Uint8Array(8), txE: true, txIp: false, sh: 0, buf: -1, rx: -1, rxIp: false, rxAt: 0, txAt: 0, busy: false }));
+  /* El SIO va con "auto enables": el reproductor frena con CTS entre carácter y carácter.  Sin esa pausa el programa pisa su propia
+     cola al arrancar (manda X y enseguida F00166R con el mismo apuntador) y la primera búsqueda sale cortada. */
+  const ESPERA = Math.round(HZ * .00035);
+  const bitT = () => { const t = T[2], k = [1, 16, 32, 64][C[0].w[4] >> 6] || 16; return Math.max(200, per(t) * k * 10) + ESPERA; };
+  const sioCtl = (n, d) => { const c = C[n];
+    if (c.r === 0) { c.r = d & 7; switch ((d >> 3) & 7) { case 3: c.w.fill(0); c.txIp = c.rxIp = false; c.r = 0; break; case 5: c.txIp = false; break; } act(); return; }
+    c.w[c.r] = d; c.r = 0; act(); };
+  const sioOut = (n, d) => { const c = C[n]; c.txIp = false; if (n) { act(); return; } if (!c.busy) { c.busy = true; c.sh = d; c.txAt = now() + bitT(); c.txE = true; if (c.w[1] & 2) c.txIp = true; } else { c.buf = d; c.txE = false; } act(); };
+  const sioSt = n => { const c = C[n], r = c.r; c.r = 0; if (r === 1) return 1; if (r === 2) return n ? vecSio(false) : 0; return (c.rx >= 0 ? 1 : 0) | (c.txE ? 4 : 0) | 0x28; };
+  const sioIn = n => { const c = C[n], d = c.rx; c.rx = -1; c.rxIp = false; act(); return d < 0 ? 0 : d; };
+  const vecSio = ack => { const b = C[1].w[2], a = C[0], k = C[1]; let s = a.rxIp ? 6 : a.txIp ? 4 : k.rxIp ? 2 : k.txIp ? 0 : 3; if (ack) { if (a.rxIp) a.rxIp = false; else if (a.txIp) a.txIp = false; else k.rxIp = k.txIp = false; } return (C[1].w[1] & 4) ? (b & 0xF1) | s << 1 : b; };
+  const pide = () => C[0].rxIp || C[0].txIp || C[1].rxIp || C[1].txIp || T.some(t => t.ip && t.ie);
+  const act = () => { cpu.irq(pide()); };
+  const vec = () => { let x; if (C[0].rxIp || C[0].txIp || C[1].rxIp || C[1].txIp) x = vecSio(true); else { const t = T.find(t => t.ip && t.ie); if (!t) x = ctcVec; else { t.ip = false; x = ctcVec | t.i << 1; } } act(); return x; };
+  const reloj = () => { const n = now(); let c = false;
+    for (const t of T) { if (!t.on || (t.ctl & 0x40 && t.i === 3)) continue; const p = per(t); if (n >= t.next) { t.next += p * Math.max(1, Math.floor((n - t.next) / p) + 1); if (t.ie) { t.ip = true; c = true; } } }
+    const a = C[0]; if (a.busy && n >= a.txAt) { vp.write(a.sh); if (a.buf >= 0) { a.sh = a.buf; a.buf = -1; a.txAt = n + bitT(); a.txE = true; if (a.w[1] & 2) a.txIp = true; } else a.busy = false; c = true; }
+    if (a.rx < 0 && vp.ready && n >= a.rxAt) { a.rx = vp.read(); a.rxAt = n + bitT(); if (a.w[1] & 0x18) a.rxIp = true; c = true; }
+    if (c) act(); };
+  /* ---- bocina: ZC/TO0 del CTC dividido entre dos; cada cambio de tono lleva su hora ---- */
+  const tev = [], SR = env.sampleRate || 44100, sq = []; let hz = 0, ph = 0, lp = 0, frac = 0, t0 = 0;
+  const tono = () => { const t = T[0]; let f = 0; if (t.on && !t.wait && !(t.ctl & 0x40)) { f = HZ / per(t) / 2; if (f > 12000 || f < 20) f = 0; } tev.push(now() * 1e6 / HZ, f); };
+  const rd = a => { a &= 0xFFFF;
+    if (a < 0xA000) return mem[a]; if (a < 0xC000) return mem[0xA000 | a & 0x7FF]; if (a < 0xE000) return mem[0xC000 | a & 0x7FF];
+    if (a & 0x80) switch (a & 0x38) { case 0x00: return joy; case 0x08: return sys; case 0x10: return sw[0]; case 0x18: return sw[1]; case 0x20: return 0xFF; }
+    return 0xFF; };
+  const wr = (a, d) => { a &= 0xFFFF; if (a < 0xA000) return; if (a < 0xC000) { mem[0xA000 | a & 0x7FF] = d; return; } if (a < 0xE000) { mem[0xC000 | a & 0x7FF] = d; return; }
+    if (!(a & 0x80)) switch (a & 0x38) { case 0x10: digA[a & 7] = d; break; case 0x18: digB[a & 7] = d; break; case 0x28: misc = d; break; } };
+  const pin = p => { p &= 0xFF; if (!(p & 0x80)) return ctcIn(p & 3); return p & 1 ? sioSt(p >> 1 & 1) : sioIn(p >> 1 & 1); };
+  const pout = (p, d) => { p &= 0xFF; if (!(p & 0x80)) ctcOut(p & 3, d); else if (p & 1) sioCtl(p >> 1 & 1, d); else sioOut(p >> 1 & 1, d); };
+  cpu = m.addCPU(Z80CPU({ rd, wr, in: pin, out: pout }), HZ); cpu.irqHold = false; cpu.vec = vec; cpu.reset();
+  m.every(60, reloj); m.every(FIELD_US, () => { for (let i = 0; i < 2; i++) if (coin[i] && !--coin[i]) sys |= 4 << i; });
+  const PAL = [0, 1, 2, 3, 4, 5, 6, 7].map(i => rgba(i & 1 ? 255 : 0, i & 2 ? 255 : 0, i & 4 ? 255 : 0)), COL = 18, REN = 9, OW = 360, OH = 288;
+  const G = {
+    name: set, fps: ldp.fps, ldp, m, res, ow: OW, oh: OH, vp, mem, get misc() { return misc; }, chr, sw,
+    runField() { t0 = m.timeUs; ldp.field(); vp.field(); m.runUs(FIELD_US * K); frac += SR * FIELD_US / 1e6; const n = Math.floor(frac); frac -= n; let j = 0;
+      for (let i = 0; i < n; i++) { const t = t0 + i * 1e6 / SR * K; while (j < tev.length && tev[j] <= t) { hz = tev[j + 1]; j += 2; } let s = 0; if (hz) { ph += hz / SR; ph -= Math.floor(ph); s = ph < .5 ? .28 : -.28; } lp += (s - lp) * .5; sq.push(lp); }
+      while (j < tev.length) { hz = tev[j + 1]; j += 2; } tev.length = 0; if (sq.length > SR / 4) sq.splice(0, sq.length - SR / 4); },
+    input(k, d) { const b = x => { joy = d ? joy & ~x : joy | x; }, c = x => { sys = d ? sys & ~x : sys | x; };
+      switch (k) { case SW.UP: b(1); break; case SW.DOWN: b(2); break; case SW.LEFT: b(4); break; case SW.RIGHT: b(8); break; case SW.BUTTON1: b(16); break; case SW.START1: c(1); break; case SW.START2: c(2); break;
+        case SW.COIN1: case SW.COIN2: { const i = k === SW.COIN1 ? 0 : 1; if (d && !coin[i]) { sys &= ~(4 << i); coin[i] = 7; } break; }   /* pulso de moneda corto: si dura más, la placa la rechaza */
+        case SW.SERVICE: if (d) joy ^= 0x80; break; } },
+    draw(buf) {
+      if (!(misc & 4)) { buf.fill(0); return; }
+      const alt = (misc & 2) ? 0x1000 : 0, fondo = alt ? PAL[0] : PAL[4];
+      for (let r = 0; r < REN; r++) for (let q = 0; q < COL; q++) { const o = 0xC000 + (r + 1) * 64 + (q + 1) * 2, ch = mem[o + 1], col = PAL[mem[o + 2] & 7];
+        for (let y = 0; y < 16; y++) { const w = chr[alt | ch << 4 | y]; let p = (r * 32 + y * 2) * OW + q * 20; for (let x = 0; x < 10; x++, p += 2) { const c = x < 8 && (w >> x & 1) ? col : fondo; buf[p] = buf[p + 1] = buf[p + OW] = buf[p + OW + 1] = c; } } }
+    },
+    sample() { return sq.length ? sq.shift() : 0; },
+    status() { return 'PC ' + cpu.pc.toString(16).padStart(4, '0') + ' · 22VP932 · disco ' + (v.pal ? 'PAL' : 'americano'); }
+  };
+  return G;
+}
+DRIVERS.laireuro = drvLairEuro;

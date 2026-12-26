@@ -59,5 +59,12 @@ const CINTAS = {
     { id: 'cs2', g: 'ComputerSmarts', t: 'Word Mystery 2: The Plot of the Possessive Pronoun', ia: ['ComputerSmartsWordMystery2ThePlotOfThePossessivePronoun', 'ComputerSmarts Word Mystery 2 - The Plot of the Possessive Pronoun.mp4', 192, 3018] },
     { id: 'cs3', g: 'ComputerSmarts', t: 'Word Mystery 3: The Caper of the Compounding Characters', ia: ['ComputerSmartsWordMystery3TheCaperOfTheCompoundingCharacters', 'ComputerSmarts Word Mystery 3 - The Caper of the Compounding Characters.mp4', 641, 2772] },
     { id: 'cs4', g: 'ComputerSmarts', t: 'Word Mystery 4: The Victory of Victor Verb', ia: ['ComputerSmartsWordMystery4TheVictoryOfVictorVerb', 'ComputerSmarts Word Mystery 4 - The Victory of Victor Verb.mp4', 189, 2660] }
+  ],
+  tt: [
+    { id: 'st', g: 'Cintas de Estados Unidos', t: 'Stanley the Ugly Duckling', ia: ['TVTeddyStanleyTheUglyDuckling', 'Stanley the Ugly Duckling.ia.mp4', 1331, 2103] },
+    { id: 'bt', g: 'Cintas de Estados Unidos', t: 'The Berenstain Bears: Not-So-Buried Treasure', ia: ['TVTeddyNotSoBuriedTreasure', 'Not-So-Buried Treasure.ia.mp4', 1036, 1776] },
+    { id: 'yd', g: 'Cintas de Estados Unidos', t: 'Yankee Doodle Cricket', ia: ['TVTeddyYankeeDoodleCricket', 'TV Teddy - Yankee Doodle Cricket.ia.mp4', 1345, 2047] },
+    { id: 'bc', g: 'Copias a las que les falta medio sonido del oso (voz áspera)', t: 'The Berenstain Bears in the Giant Bat Cave', ia: ['tv-teddy-bat-cave-1', 'Tv Teddy Bat Cave-1.mp4', 183, 1845] },
+    { id: 'fv', g: 'Copias a las que les falta medio sonido del oso (voz áspera)', t: 'Stanley the Ugly Duckling (copia ligera)', ia: ['tv-teddy-stanley-the-ugly-duckling-full-vhs', 'TV Teddy Stanley the Ugly Duckling Full VHS.ia.mp4', 266, 2072] }
   ]
 };

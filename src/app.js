@@ -64,7 +64,12 @@ const CHANNELS = [
   { n: 219, call: 'DL2', title: "Dragon's Lair II: Time Warp", year: 1991, maker: 'Leland / Sullivan Bluth', drv: 'lair2', hw: '8088 a 10 MHz · Sony LDP-1450 por COM2 (texto del reproductor) · altavoz PC · EEPROM 9536',
     sets: [['lair2', '3.19']],
     desc: 'Dirk viaja por el tiempo para rescatar a Daphne. Placa tipo PC con 8088 y un Sony LDP-1450: los puntajes y créditos los dibuja el propio reproductor.', keys: 'Flechas · Espacio: espada · 5: moneda · 1: inicio' },
-  { n: 220, call: 'EURO', title: "Dragon's Lair / Space Ace (Euro)", year: 1983, maker: 'Atari / Cinematronics', pending: 'Z80 CTC/SIO + 22VP932', sets: [['laireuro', ''], ['lair_ita', ''], ['aceeuro', '']], desc: 'Versiones europeas con overlay de texto propio.' },
+  { n: 220, call: 'EURO', title: "Dragon's Lair (Europeo)", year: 1983, maker: 'Atari / Sidam · Cinematronics', drv: 'laireuro', hw: 'Z80 · CTC · SIO · Philips 22VP932',
+    sets: [['laireuro', 'Atari Europa'], ['lair_ita', 'Italia (Sidam)'], ['laireuro_pal', 'Atari Europa, con disco PAL']],
+    desc: 'La placa europea de Dragon\'s Lair: trae su propio generador de texto, con pantalla de arranque, créditos, vidas y marcador sobre fondo azul. Usa el video del disco americano; la versión PAL es para quien tenga el disco europeo.', keys: 'Flechas: joystick · Espacio: espada · 5: moneda · 1 y 2: inicio' },
+  { n: 241, call: 'ACEU', title: 'Space Ace (Europeo)', year: 1984, maker: 'Atari / Sidam · Cinematronics', drv: 'laireuro', hw: 'Z80 · CTC · SIO · Philips 22VP932',
+    sets: [['aceeuro', 'Europa'], ['aceeuro_pal', 'Europa, con disco PAL']],
+    desc: 'Space Ace en la placa europea: pantallas de texto con créditos, dificultad, vidas y marcador. Usa el video del disco americano; la versión PAL es para quien tenga el disco europeo.', keys: 'Flechas: joystick (también elige la dificultad) · Espacio: energizar · 5: moneda · 1 y 2: inicio' },
   { n: 221, call: 'SA91', title: "Space Ace '91", year: 1991, maker: 'Leland / Sullivan Bluth', drv: 'lair2', hw: '8088 a 10 MHz · Sony LDP-1450 por COM2 (texto del reproductor) · altavoz PC · EEPROM 9536',
     sets: [['ace91', 'US']],
     desc: "Relanzamiento de Space Ace sobre el hardware de Dragon's Lair II.", keys: 'Flechas · Espacio: espada · 5: moneda · 1: inicio' },
@@ -110,6 +115,8 @@ const CHANNELS = [
   {"n": 255, "call": "VBUD", "title": "Video Buddy", "year": 1999, "maker": "Interactive Learning Group", "src": "vhs/videobuddy.html", "notLD": 1, "vhs": 1, "hw": "VHS + mando con ventosa (simulado: el destello largo del círculo marca el botón correcto)", "desc": "Cintas para niños con cinco botones de colores: Muppet Babies, The Big Comfy Couch y Once Upon a Tree.", "keys": "1 a 5: botones de colores · Esc: cintas"},
   {"n": 256, "call": "VDRV", "title": "Video Driver / Family Driver", "year": 1988, "maker": "Sega / Tyco · con los dibujos del juego de Singe", "src": "vhs/videodriver.html", "notLD": 1, "vhs": 1, "hw": "VHS + volante con sensor (simulado: el camino se lee de la franja blanca y negra de la cinta)", "desc": "Maneja sobre un video de carretera sin salirte del camino y frena cuando te lo pidan. California Chase y Police Pursuit se juegan al momento; Road Racer, bajando la cinta.", "keys": "Flechas o ratón: volante · Abajo o espacio: freno · H: claxon · C: auto · B: ver la franja · Esc: cintas"},
   {"n": 257, "call": "HALC", "title": "Halcyon (clon HAL-2)", "year": 1985, "maker": "RDI Video Systems · reconstrucción de Luis", "src": "vhs/halcyon.html", "vhs": 1, "notLD": 1, "hw": "Z80 · COP421 · SSI-263 → Votrax SC-01 · reconocedor de voz ASA-16 · laserdisc de dos lados", "desc": "La consola laserdisc de RDI reconstruida: Thayer's Quest y NFL Football con voz, disco de dos lados, modo casa y modo arcade, y la placa funcionando en vivo. Los discos vienen de YouTube o de tu mp4.", "keys": "1 / 0: sí y no · F1 a F4: figuras · A a Z: objetos o jugadas · Enter · F8: moneda · F9: voltear disco"},
+  {"n": 258, "call": "ACTI", "title": "ActiMates", "year": 1997, "maker": "Microsoft · simulador de Luis", "src": "vhs/actimates.html", "notLD": 1, "vhs": 1, "hw": "VHS y tele con una franja digital en el borde izquierdo (un bit por renglón) · voz sintetizada TI D6 LPC-10", "desc": "Barney, Arthur, D.W. y los Teletubbies hablan y se mueven con la cinta: el simulador lee la franja escondida en la imagen y sintetiza su voz. Las cintas en línea piden el servidor local (JUGAR_WEB.bat o el menú de GameMaker abierto); con tu propio MP4 funciona siempre.", "keys": "Clic en un muñeco: encenderlo o apagarlo · Espacio: pausa · Flechas en la barra: 5 segundos"},
+  {"n": 259, "call": "TEDY", "title": "TV Teddy", "year": 1993, "maker": "YES! Entertainment / Shoot the Moon", "src": "vhs/tvteddy.html", "notLD": 1, "vhs": 1, "hw": "VHS con una barra gris en el borde izquierdo: cada renglón es una muestra de sonido (14 kHz)", "desc": "El oso que platica con la caricatura. Su voz es una grabación de verdad, guardada como brillo en el borde de la imagen; aquí se lee, se oye y le mueve la boca. Las cintas en línea piden el servidor local (JUGAR_WEB.bat o el menú de GameMaker abierto).", "keys": "P: pausa · Flechas: 10 segundos · Esc: cintas"},
   { n: 233, call: 'SBY', title: 'Star Blazers / Space Battleship Yamato', year: 1985, maker: 'Taito / West Cape', drv: 'sbyamato', analog: 'px', hw: '68000 10 MHz (Musashi WASM) · texto 2 bpp + sprites por bloques 4 bpp · LD-V1000 · Z80 + 2× YM2203 + DAC (núcleo de Luis, nativo)',
     sets: [['sbyamato', 'Space Battleship Yamato']],
     desc: 'El shooter de laserdisc de la serie Yamato, emulado desde la PCB real (romset sbyamato) con el núcleo de Luis.', keys: 'Ratón/táctil o flechas: mira · clic/Espacio: disparo · 5 moneda · 1 inicio · 0 test' },
@@ -299,6 +306,8 @@ const YT_OK = { '6__B0-_ztmc': 1, '78gsIWt1fww': 1, 'uxQvsO-Q5Fs': 1, oOLluZKsjl
 const YT_REC = {
   201: [["E-Pf7mJsoGw","Dragon's Lair (Full LaserDisc)",1327],["OBAV87G7O_k","Dragon's Lair 2002 LE + prototipo",1843]],
   203: [["F1-6K3cATVM","Space Ace",1486]],
+  220: [["E-Pf7mJsoGw","Dragon's Lair (disco americano)",1327]],
+  241: [["F1-6K3cATVM","Space Ace (disco americano)",1486]],
   204: [["fj2GfUr2siY","Cliff Hanger",1007]],
   205: [["zlQftFHK4w4","Goal to Go",1740]],
   206: [["3rkScJkU3jQ","Super Don Quix-ote",1094],["LE1SKaE1jqs","Super Don Quix-ote (otra copia)",1089]],
@@ -996,6 +1005,7 @@ async function tune(n, setName, quiet) {
   if (!quiet) staticBurst();
   showOSD(String(n));
   if (ch.emu || ch.custom || ch.src) return tuneFrame(ch);
+  document.body.classList.toggle('singe', !!ch.singe);
   if (ch.singe) return tuneSinge(ch);
   if (ch.pending) return tuneOff(ch);
   return tuneDaphne(ch);
@@ -1056,7 +1066,7 @@ async function tuneDaphne(ch) {
 
 function renderCard(ch, saved) {
   const c = $('#card'); const hasVid = S.video.has;
-  const sets = ch.sets.map(([k, l]) => `<option value="${k}" ${k === S.set ? 'selected' : ''}>${l || k} (${k})${S.lib.sets[k] ? '' : ' · sin ROM'}</option>`).join('');
+  const sets = ch.sets.map(([k, l]) => `<option value="${k}" ${k === S.set ? 'selected' : ''}>${l || k} (${k})${S.lib.sets[k.replace(/_pal$/, '')] ? '' : ' · sin ROM'}</option>`).join('');
   const lg = logoFor(ch, S.set);
   c.innerHTML = `<button class="x" title="Minimizar" aria-label="Minimizar">▾</button>
     ${lg ? `<img class="clogo" src="data/art/logos/${lg}.jpg" alt="">` : ''}<h2>${ch.title}</h2>
@@ -1827,7 +1837,7 @@ function addCustom() {
     S.noAutoDisc = false;
     S.mode = 'tv'; try { closeGuide(); } catch (e) {}
     if (uiless) {
-      const card = $('#card'); if (card) card.classList.add('min');
+      const card = $('#card'); if (card && !document.body.classList.contains('singe')) card.classList.add('min');
       addEventListener('keydown', e => {
         if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fetch('/api/quit', { method: 'POST' }).catch(() => {}); setTimeout(() => window.close(), 150); }
         if (e.code === 'Tab' || e.code === 'KeyM' && !(S.game && S.game.keymap && S.game.keymap.KeyM)) { e.preventDefault(); e.stopImmediatePropagation(); }

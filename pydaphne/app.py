@@ -6,12 +6,15 @@
   GET  /api/roms             biblioteca: zips de roms/ con CRC32 de cada archivo
   GET  /api/videos           videos asignados por canal (videos.json)
   GET  /video/<canal>        sirve el video asignado (con soporte de Range para buscar)
+  GET  /ia/<elemento>/<arch> cintas de Archive.org para las consolas VHS (ver archivo.py)
 
 Uso:  python -m pydaphne [--port N] [--browser] [--no-window] [--video CANAL=RUTA ...]
 """
 import argparse, json, mimetypes, os, socket, sys, threading, webbrowser, zipfile, zlib
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, unquote
+try: from . import archivo
+except ImportError: import archivo
 
 def _base():
     if getattr(sys, 'frozen', False):                      # ejecutable de PyInstaller
@@ -61,10 +64,14 @@ class Handler(SimpleHTTPRequestHandler):
         if p == '/api/roms': return self._json(rom_library())
         if p == '/api/videos': return self._json(load_json(VIDEOS, {}))
         if p.startswith('/video/'): return self._video(unquote(p[7:]))
+        if p.startswith('/ia/'): return archivo.atiende(self, os.path.join(_DATA, 'cintas'))
         if p in ('/', '/index.html'):
             s = open(os.path.join(ENGINE, 'index.html'), encoding='utf8').read().replace('<head>', '<head>' + BRIDGE, 1).encode('utf8')
             self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(s))); self.end_headers(); self.wfile.write(s); return
         return super().do_GET()
+    def do_HEAD(self):
+        if urlparse(self.path).path.startswith('/ia/'): return archivo.atiende(self, os.path.join(_DATA, 'cintas'))
+        return super().do_HEAD()
     def do_POST(self):
         if urlparse(self.path).path == '/api/quit':
             self._json({'ok': True}); QUIT.set(); return

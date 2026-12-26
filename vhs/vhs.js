@@ -16,12 +16,12 @@ class Deck {
     $('bPlay').onclick = () => this.toggle(); $('bMenu').onclick = () => this.menu(true);
     $('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => this.say('Este navegador no permite pantalla completa aquí.'));
     $('bPos').oninput = e => { this.drag = true; this.seek(e.target.value / 1000 * this.dur()); }; $('bPos').onchange = () => { this.drag = false; };
-    this.v.onended = () => o.onEnd && o.onEnd(); this.v.onerror = () => { if (this.mode) this.say(this.mode === 'ia' ? 'archive.org no entregó el video. Prueba otra vez, o usa otra forma de verlo.' : 'Este navegador no puede abrir ese video.', 7000); };
+    this.v.onended = () => o.onEnd && o.onEnd(); this.v.onerror = () => { if (this.mode) this.say(this.mode === 'ia' || this.red ? 'archive.org no entregó el video. Prueba otra vez, o usa otra forma de verlo.' : 'Este navegador no puede abrir ese video.', 7000); };
     this.v.addEventListener('loadedmetadata', () => { this.o.onLoad && this.o.onLoad(this); });
     addEventListener('resize', () => this.fit()); let hide; const wake = () => { $('barra').classList.remove('off'); clearTimeout(hide); hide = setTimeout(() => { if (this.playing()) $('barra').classList.add('off'); }, 2600); };
     addEventListener('pointermove', wake); addEventListener('pointerdown', wake); addEventListener('keydown', wake);
     addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'p' || e.key === 'P') this.toggle(); if (e.key === 'Escape') this.menu(true); });
-    setInterval(() => this.tick(), 250); this.fit(); this.menu(true); setTimeout(() => this.pump(), 0);
+    setInterval(() => this.tick(), 250); this.fit(); this.menu(true); if (/^http/.test(location.protocol)) fetch('/ia/ok', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(x => { if (x.trim() === 'actimates') { Deck.puente = true; if (!$('menu').classList.contains('oculto')) this.draw(); } }).catch(() => {}); setTimeout(() => this.pump(), 0);
     addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) this.file(f); });
   }
   get full() { return this.mode === 'full'; }
@@ -39,12 +39,15 @@ class Deck {
   pump() { const v = this.v; if (v.requestVideoFrameCallback) { const cb = (n, m) => { if (this.mode === 'full' && this.o.onFrame) this.o.onFrame(m.mediaTime); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
     else { let l = -1; const f = () => { if (this.mode === 'full' && v.currentTime !== l) { l = v.currentTime; this.o.onFrame && this.o.onFrame(l); } requestAnimationFrame(f); }; f(); }
     const d = () => { this.o.onDraw && this.o.onDraw(this.g, this.ov.width, this.ov.height); requestAnimationFrame(d); }; d(); }
-  begin(mode, tape) { this.mode = mode; this.tape = tape; $('menu').classList.add('oculto'); $('prog').style.display = 'none'; this.o.onTape && this.o.onTape(tape, mode); }
+  begin(mode, tape) { this.red = false; this.archivo = null; this.mode = mode; this.tape = tape; $('menu').classList.add('oculto'); $('prog').style.display = 'none'; this.o.onTape && this.o.onTape(tape, mode); }
   stop() { this.v.pause(); this.v.removeAttribute('src'); this.v.load(); if (this.url) { URL.revokeObjectURL(this.url); this.url = null; } if (this.yp) { try { this.yp.destroy(); } catch (e) {} this.yp = null; } $('yt').innerHTML = ''; $('yt').classList.add('oculto'); $('v').classList.remove('oculto'); this.mode = null; }
   menu(on) { if (on) { this.pause(); this.draw(); } $('menu').classList.toggle('oculto', !on); }
-  blob(b, tape) { this.stop(); this.url = URL.createObjectURL(b); this.begin('full', tape); this.v.src = this.url; this.play(); }
+  blob(b, tape) { this.stop(); this.url = URL.createObjectURL(b); this.begin('full', tape); this.archivo = b; this.v.src = this.url; this.play(); }
   file(f) { const n = f.name.toLowerCase().replace(/[^a-z0-9]/g, ''); const t = this.o.tapes.find(t => t.ia && n.includes(t.ia[1].toLowerCase().replace(/\.mp4$/, '').replace(/[^a-z0-9]/g, '').slice(0, 26))) || { id: 'propia', t: f.name }; this.blob(f, t); }
   iaURL(t, how) { return 'https://archive.org/' + how + '/' + t.ia[0] + '/' + encodeURIComponent(t.ia[1]); }
+  /* con el servidor local (JUGAR_WEB.bat o el menú de GameMaker abierto) la cinta pasa por /ia/: se transmite Y se puede leer, sin bajarla entera */
+  linea(t) { this.stop(); this.begin('full', t); this.red = true; this.v.src = this.puenteURL(t); this.play(); }
+  puenteURL(t) { return '/ia/' + t.ia[0] + '/' + encodeURIComponent(t.ia[1]); }
   direct(t) { this.stop(); this.begin('ia', t); this.v.src = this.iaURL(t, 'download'); this.play(); }
   youtube(t) { if (location.protocol === 'file:') { this.say('YouTube no funciona al abrir la página como archivo. Entra por el receptor.', 6000); return; } this.stop(); $('v').classList.add('oculto'); $('yt').classList.remove('oculto'); this.begin('yt', t); this.aspect = 4 / 3; this.fit();
     const go = () => { $('yt').innerHTML = '<div id="ytp"></div>'; this.yp = new YT.Player('ytp', { videoId: t.yt, width: '100%', height: '100%', playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, disablekb: 1 }, events: { onReady: e => { e.target.playVideo(); this.o.onLoad && this.o.onLoad(this); }, onStateChange: e => { if (e.data === 0 && this.o.onEnd) this.o.onEnd(); }, onError: () => this.say('YouTube no deja ver este video aquí.', 6000) } }); };
@@ -81,7 +84,9 @@ class Deck {
       const tab = o.hasTable && o.hasTable(t), any = o.streamOK;
       if (t.ia && (tab || any)) add(tab ? 'Jugar ya (Archive)' : 'Ver directo (Archive)', tab ? '' : 'b2', () => this.direct(t));
       if (t.yt && (tab && t.ytOK || any)) add(tab && t.ytOK ? 'Jugar ya (YouTube)' : 'Ver en YouTube', tab && t.ytOK ? '' : 'b2', () => this.youtube(t));
-      if (t.ia) { const x = add(`Bajar y jugar, ${t.ia[2]} MB`, tab ? 'b2' : '', () => this.download(t)); this.saved(t).then(f => { if (f) { x.textContent = 'Jugar (ya guardada)'; x.className = ''; const e = document.createElement('button'); e.textContent = 'Borrar'; e.className = 'b3'; e.onclick = () => this.erase(t); x.after(e); } }); }
+      if (t.ia && Deck.puente && !o.sinLinea) add(tab ? 'Leer la cinta en línea' : 'Jugar en línea', tab ? 'b2' : '', () => this.linea(t));
+      if (t.ia && !(t.ia[2] > 900)) { const x = add(`Bajar y jugar, ${t.ia[2]} MB`, tab || Deck.puente ? 'b2' : '', () => this.download(t)); this.saved(t).then(f => { if (f) { x.textContent = 'Jugar (ya guardada)'; x.className = ''; const e = document.createElement('button'); e.textContent = 'Borrar'; e.className = 'b3'; e.onclick = () => this.erase(t); x.after(e); } }); }
+      if (t.ia && t.ia[2] > 900 && !Deck.puente && !tab) { const s = document.createElement('span'); s.textContent = 'necesita el servidor local (JUGAR_WEB.bat)'; s.style.color = '#a9bbee'; d.appendChild(s); }
       if (!t.ia && !tab && !any) { const s = document.createElement('span'); s.textContent = 'solo en YouTube: baja tu copia y ábrela arriba'; s.style.color = '#a9bbee'; d.appendChild(s); }
       m.appendChild(d);
     }

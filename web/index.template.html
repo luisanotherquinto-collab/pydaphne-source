@@ -254,7 +254,8 @@ body.pvlogo #tv, body.pvlogo #cab { visibility: hidden !important; }
 #card.min .clogo { display: none; }
 body.cabinet #pad { display: none !important; }
 body.ownvideo #vid { opacity: 0 !important; }
-body.uiless #card, body.uiless #banner, body.uiless #rbtn, body.uiless #toast, body.uiless #osd { display: none !important; }
+body.uiless.singe #card:not(.min) { display: block !important; }
+body.uiless:not(.singe) #card, body.uiless.singe #card.min, body.uiless #banner, body.uiless #rbtn, body.uiless #toast, body.uiless #osd { display: none !important; }
 body.crtfx #ov { visibility: hidden !important; }
 #cab #ldmiss { position: absolute; inset: 0; z-index: 2; }
 #cab #ldmiss .m1 { font-size: clamp(14px, 4vh, 44px); }
